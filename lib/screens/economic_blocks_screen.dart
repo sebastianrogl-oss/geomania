@@ -83,7 +83,16 @@ class _EconomicBlocksScreenState extends State<EconomicBlocksScreen> {
             style: const TextStyle(color: Color(0xFF1A1A1A), fontWeight: FontWeight.w800)),
         centerTitle: true,
       ),
-      body: !_started ? _buildStart() : _done ? _buildResult() : _buildQuestion(),
+      // SafeArea nur unten: randloses Zeichnen legt den Inhalt sonst unter
+      // den Gestenbalken bzw. die 3-Knopf-Leiste. Oben hat die AppBar den
+      // Rand schon berücksichtigt. Der Scaffold-Hintergrund zeichnet weiter
+      // bis zur Bildschirmkante, es entsteht also keine Lücke.
+      // Siehe lib/theme/systemrand.dart.
+      body: SafeArea(
+        top: false,
+        child:
+            !_started ? _buildStart() : _done ? _buildResult() : _buildQuestion(),
+      ),
     );
   }
 

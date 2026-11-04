@@ -4,6 +4,7 @@ import '../data/countries.dart';
 import '../data/connections_puzzles.dart';
 import '../l10n/uebersetzungen.dart';
 import '../theme/app_theme.dart';
+import '../theme/systemrand.dart';
 
 class FinanceConnectionsScreen extends StatefulWidget {
   const FinanceConnectionsScreen({super.key});
@@ -109,8 +110,13 @@ class _FinanceConnectionsScreenState extends State<FinanceConnectionsScreen> {
         ]),
         centerTitle: true,
       ),
+      // Unterer Rand nimmt die System-Navigation mit — über das Padding des
+      // Scrollbereichs und nicht über SafeArea: so zeichnet der Hintergrund
+      // weiter bis zur Bildschirmkante, und nur der INHALT lässt sich über
+      // den Gestenbalken bzw. die 3-Knopf-Leiste hinaus schieben. Siehe
+      // lib/theme/systemrand.dart.
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, untererRand(context, 24)),
         child: Column(
           children: [
             // Lives

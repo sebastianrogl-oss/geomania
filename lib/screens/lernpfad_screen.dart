@@ -12,6 +12,7 @@ import '../widgets/kontinent_hintergrund.dart';
 import '../widgets/station_emoji.dart';
 import 'station_quiz_screen.dart';
 import '../theme/app_theme.dart';
+import '../theme/systemrand.dart';
 
 class LernpfadScreen extends StatefulWidget {
   const LernpfadScreen({super.key});
@@ -79,8 +80,15 @@ class _LernpfadScreenState extends State<LernpfadScreen> {
                     child: KontinentHintergrund(
                       key: ValueKey(_aktivWelt.id),
                       kontinentId: _aktivWelt.id,
+                      // Unterer Rand nimmt die System-Navigation mit, aber
+                      // über das Listen-Padding statt über SafeArea: der
+                      // Kontinent-Hintergrund soll weiter bis zur
+                      // Bildschirmkante zeichnen, nur die letzte
+                      // Abschnitts-Karte muss sich über die Leiste hinaus
+                      // schieben lassen. Siehe lib/theme/systemrand.dart.
                       child: ListView(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.fromLTRB(
+                            16, 16, 16, untererRand(context, 16)),
                         children: [
                           for (final a in _aktivWelt.abschnitte)
                             _AbschnittKarte(

@@ -1235,9 +1235,21 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.opaque,
+        // SafeArea NUR unten: Flutter zeichnet auf Android randlos, die
+        // Spalte lag also unter dem Gestenbalken bzw. der 3-Knopf-Leiste und
+        // der Weiter-Knopf am Ende der Spalte war teilweise verdeckt. Oben
+        // bleibt sie aus, weil die AppBar den oberen Rand schon selbst
+        // berücksichtigt — siehe lib/theme/systemrand.dart.
+        //
+        // Um die GANZE Spalte und nicht nur um den Knopf: dadurch endet auch
+        // der Scrollbereich darüber oberhalb der Leiste, und die
+        // modus-eigenen Weiter-Knöpfe darin (Sortierspiel, Preis-Schätzen)
+        // sind mit abgedeckt.
         child: frage == null
           ? const Center(child: CircularProgressIndicator())
-          : Column(
+          : SafeArea(
+              top: false,
+              child: Column(
               children: [
                 if (_timerGesamt > 0)
                   _TimerBar(countdown: _countdown, gesamt: _timerGesamt),
@@ -1330,7 +1342,8 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
                       );
                     }),
                   ),
-              ],
+                ],
+              ),
             ),
       ),
     );

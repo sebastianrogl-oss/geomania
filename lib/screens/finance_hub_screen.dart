@@ -9,6 +9,7 @@ import 'currency_quiz_screen.dart';
 import 'economic_blocks_screen.dart';
 import 'finance_connections_screen.dart';
 import '../theme/app_theme.dart';
+import '../theme/systemrand.dart';
 
 class FinanceHubScreen extends StatelessWidget {
   const FinanceHubScreen({super.key});
@@ -32,8 +33,13 @@ class FinanceHubScreen extends StatelessWidget {
             style: const TextStyle(color: Color(0xFF1A1A1A), fontWeight: FontWeight.w800, fontSize: 17)),
         centerTitle: true,
       ),
+      // Unterer Rand nimmt die System-Navigation mit — über das Padding des
+      // Scrollbereichs und nicht über SafeArea: so zeichnet der Hintergrund
+      // weiter bis zur Bildschirmkante, und nur der INHALT lässt sich über
+      // den Gestenbalken bzw. die 3-Knopf-Leiste hinaus schieben. Siehe
+      // lib/theme/systemrand.dart.
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, untererRand(context, 20)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

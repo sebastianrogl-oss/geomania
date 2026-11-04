@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/lernpfad_data.dart';
 import '../l10n/uebersetzungen.dart';
 import '../widgets/filmklappe_icon.dart';
+import '../services/abzeichen_zuweisung_service.dart';
 import '../services/ad_service.dart';
 import '../services/challenge_panel_signal.dart';
 import '../services/challenge_rekord_service.dart';
@@ -133,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     FortschrittService.resetSignal.addListener(_onResetSignal);
     ChallengePanelSignal.oeffnen.addListener(_onChallengePanelOeffnenSignal);
     ProfilbildService.geaendert.addListener(_ladeProfilbild);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _zeigeUrgestein());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _zeigeEhrungen());
   }
 
   /// Das Urgestein-Popup für Bestandsspieler.
@@ -151,12 +152,43 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Der offene Zustand steht in den Einstellungen, nicht in einer Variablen:
   /// Wer die App zwischen Verleihung und Ankunft hier schliesst, bekommt das
   /// Popup beim nächsten Mal — sonst läge das Abzeichen still im Album.
+  /// Erst das Urgestein, dann die nachträglich zugewiesenen Abzeichen.
+  ///
+  /// NACHEINANDER mit await, nicht beide auf einmal: Treffen sie zusammen —
+  /// beim ersten Start nach dem Update eines Bestandsspielers, dem zusätzlich
+  /// etwas verliehen wurde — würden sonst zwei Popups übereinander aufgehen.
+  /// [AbzeichenPopup.zeigen] awaitet bis zum Wegtippen, die Reihenfolge
+  /// ergibt sich damit von selbst.
+  ///
+  /// Das Urgestein zuerst, weil es die ältere Ehrung ist: Es gilt für die
+  /// Zeit VOR diesem Update, die Zuweisung für die Zeit danach.
+  Future<void> _zeigeEhrungen() async {
+    await _zeigeUrgestein();
+    await _zeigeZugewieseneAbzeichen();
+  }
+
   Future<void> _zeigeUrgestein() async {
     if (!await UrgesteinService.popupOffen()) return;
     final abzeichen = abzeichenById('urgestein');
     if (abzeichen == null || !mounted) return;
     await AbzeichenPopup.zeigen(context, [abzeichen]);
     await UrgesteinService.popupErledigt();
+  }
+
+  /// Abzeichen, die einem Spieler gezielt zugewiesen wurden (siehe
+  /// [AbzeichenZuweisungService]).
+  ///
+  /// Dasselbe Popup wie im Spielbetrieb, bewusst ohne eigene Gestaltung: Für
+  /// den Spieler soll sich eine Ehrung nicht anders anfühlen als eine
+  /// erspielte Münze.
+  ///
+  /// Abgehakt wird ERST NACH dem Popup. Wer die App währenddessen schliesst,
+  /// bekommt es beim nächsten Start — sonst läge die Münze still im Album.
+  Future<void> _zeigeZugewieseneAbzeichen() async {
+    final neue = await AbzeichenZuweisungService.offeneAbzeichen();
+    if (neue.isEmpty || !mounted) return;
+    await AbzeichenPopup.zeigen(context, neue);
+    await AbzeichenZuweisungService.popupsErledigt();
   }
 
   // HomeScreen bleibt dank IndexedStack dauerhaft am Leben (kein initState()

@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'firebase_options.dart';
+import 'services/abzeichen_zuweisung_service.dart';
 import 'services/ad_service.dart';
 import 'services/auth_service.dart';
 import 'services/benachrichtigungs_service.dart';
@@ -236,6 +237,22 @@ class _StartWrapperState extends State<StartWrapper> with WidgetsBindingObserver
       // SharedPreferences, die Cloud zieht im Hintergrund nach. Ändert sich
       // dabei etwas, meldet es der Abgleich über FortschrittService.
       if (nutzer != null) unawaited(SpielstandSync.beimAnmelden());
+      // Nachträglich zugewiesene Abzeichen abholen.
+      //
+      // HIER und nicht in main(): Die Zuweisung hängt an der uid, und die
+      // gibt es erst mit der Anmeldung — in main() ist noch niemand
+      // angemeldet (die stille anonyme Anmeldung ist bewusst entfallen, siehe
+      // oben). authStateChanges liefert beim Abonnieren den aktuellen Stand
+      // sofort mit, der Programmstart ist damit abgedeckt.
+      //
+      // Ohne await und neben der Sicherung: Beides sind Firestore-Zugriffe,
+      // die der Start nicht abwarten soll. Das Popup kommt ohnehin erst auf
+      // dem Home-Screen (siehe HomeScreen._zeigeZugewieseneAbzeichen), und
+      // der offene Zustand liegt in den Einstellungen — kommt die Antwort zu
+      // spät für diesen Start, wird die Münze beim nächsten gefeiert.
+      if (nutzer != null) {
+        unawaited(AbzeichenZuweisungService.pruefeBeimStart());
+      }
     });
   }
 

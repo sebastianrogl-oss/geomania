@@ -193,6 +193,17 @@ const List<String> nurGeraetPraefixe = [
   // die Bedeutung des Schlüssels verfälscht.
   'urgestein_geprueft',
   'urgestein_popup_offen',
+  // Die gezielte Abzeichen-Verleihung (abzeichen_zuweisung_service.dart).
+  // Aus demselben Grund am Gerät wie die beiden darüber: Es sind Notizen
+  // darüber, was DIESES Gerät schon abgearbeitet und was es noch zu zeigen
+  // hat. Das Abzeichen selbst wandert über 'abzeichen_freigeschaltet' in die
+  // Cloud und erreicht die anderen Geräte dadurch von selbst.
+  //
+  // Dass ein zweites Gerät die Zuweisung erneut abarbeitet, ist folgenlos:
+  // AbzeichenService.verleihen ist idempotent und meldet dort "war schon
+  // da", es gibt also auch kein zweites Popup.
+  'abzeichen_zuweisung_erledigt',
+  'abzeichen_zuweisung_popup_offen',
   // Der einmalige Neustart beim Update auf 1.1.0. Aus demselben Grund am
   // Gerät wie die beiden darüber — und aus einem zweiten: Der Neustart
   // LÖSCHT alle Cloud-Schlüssel. Stünde sein eigener Merker darunter, würde

@@ -25,6 +25,22 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Gezielt zugewiesene Abzeichen: NUR der betroffene Nutzer darf LESEN.
+    //
+    // Dokument-ID = uid des Spielers, Inhalt eine Liste von Abzeichen-IDs
+    // (siehe AbzeichenZuweisungService). Anders als die Update-Schwelle
+    // darüber ist das nichts Öffentliches: Es sagt, wem etwas verliehen
+    // wurde, und das ist die Sache dieses einen Spielers.
+    //
+    // Deshalb liegt die Sammlung auch NICHT unter spieler/{uid}/ — dort hat
+    // der Besitzer laut der Regel unten Schreibrecht auf ALLES darunter, und
+    // sich selbst Abzeichen einzutragen wäre dann ein Formular. Hier gibt es
+    // kein Schreibrecht; eingetragen wird über die Firebase-Konsole.
+    match /abzeichen_zuweisungen/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     // Spieler-Profil: nur der Besitzer darf sein eigenes Dokument lesen/schreiben.
     //
     // Das {document=**} am Ende ist NICHT kosmetisch: Regeln vererben sich in

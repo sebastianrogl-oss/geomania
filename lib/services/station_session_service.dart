@@ -2862,10 +2862,11 @@ class FragenGenerator {
   /// - Mindestlohn (nur 148 Länder haben einen nationalen) und
   ///   Olympia-Medaillen (nur 113 mit Wert, die Mehrheit bei 0): ein
   ///   Rangplatz bezöge sich auf ein Restfeld.
-  /// - Inflationsrate: gut verteilt, aber der Rang wechselt mit dem
-  ///   Vorzeichen die Bedeutung.
+  /// - Inflationsrate: gab es als Kategorie, ist entfernt (siehe
+  ///   laender_daten.dart).
   static const _kRankingKategorien = [
     'population', // Block 1, 0 % Gleichstand, 197 Länder
+    'density', // Block 1, 0 %, 197 (berechnet, praktisch keine Gleichstände)
     'area', // Block 1, 0 %, 197
     'gdpTotal', // Block 1, 0 %, 192
     'highest_point', // Block 2, 5 %, 195

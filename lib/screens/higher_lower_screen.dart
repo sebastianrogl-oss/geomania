@@ -507,6 +507,14 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
         if (v >= 1e9) return '${decOf(v / 1e9, 2)} ${en ? 'B' : 'Mrd.'}';
         if (v >= 1e6) return '${decOf(v / 1e6, 1)} ${en ? 'M' : 'Mio.'}';
         return _fmtInt(v.toInt());
+      case 'density':
+        // Unter 10 mit einer Nachkommastelle, sonst wären Mongolei (2,2),
+        // Namibia (3,2) und Australien (3,5) auf beiden Karten dieselbe Zahl
+        // und die Frage nicht entscheidbar.
+        if (v < 10) {
+          return '${dec(1)} ${en ? 'people/km²' : 'Einw./km²'}';
+        }
+        return '${_fmtInt(v.round())} ${en ? 'people/km²' : 'Einw./km²'}';
       case 'area':
         if (v >= 1e6) return '${decOf(v / 1e6, 2)} ${en ? 'M' : 'Mio.'} km²';
         return '${_fmtInt(v.toInt())} km²';
@@ -546,8 +554,6 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
         return '${v.toInt()} ${en ? 'medals' : 'Medaillen'}';
       case 'highest_point':
         return '${_fmtInt(v.toInt())} m';
-      case 'inflation':
-        return '${dec(1)} %';
       case 'debt':
         return '${dec(1)} % ${en ? 'GDP' : 'BIP'}';
       default:

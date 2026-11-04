@@ -293,6 +293,40 @@ final List<RankingCategory> rankingCategories = [
     unit: 'Einwohner', higherIsBetter: true,
     getValue: (c) => c.population?.toDouble(),
   ),
+  // ── Bevölkerungsdichte ───────────────────────────────────────────────────
+  //
+  // BERECHNET, nicht als eigener Datensatz gepflegt — und das ist hier die
+  // verlässlichere Variante, nicht die bequemere: Einwohnerzahl und Fläche
+  // stehen oben in DIESER Liste und stammen aus denselben Quellen
+  // (Weltbank-Bevölkerungsdaten 2023/24, Flächen nach UN/CIA World
+  // Factbook), aus denen auch die Weltbank ihre eigene Dichte-Reihe
+  // ("Population density, people per sq. km of land area", SP.POP.DNST)
+  // rechnet. Ein zweiter, separat recherchierter Datensatz könnte dagegen
+  // den eigenen Kategorien widersprechen — ein Spieler, der in der einen
+  // Runde Bevölkerung und Fläche gesehen hat und in der nächsten eine Dichte
+  // bekommt, die nicht dazu passt, hat recht, wenn er das für einen Fehler
+  // hält.
+  //
+  // Abweichung zur Weltbank-Reihe: die nimmt die LANDfläche, die [area] hier
+  // ist die Gesamtfläche inklusive Binnengewässern. Bei seenreichen Ländern
+  // (Kanada, Finnland) liegt der Wert dadurch einige Prozent niedriger als
+  // bei der Weltbank. Für Reihenfolge und Größenordnung — und darum geht es
+  // in jedem der Spielmodi — spielt das keine Rolle.
+  //
+  // Spanne über alle 197 Länder: 2,2 (Mongolei) bis 19 525 (Monaco), Median
+  // 94. Das sind knapp vier Zehnerpotenzen, deshalb ist 'density' in
+  // SkalaService.kLogKategorien eingetragen — auf einer linearen Skala würden
+  // beim Schätzen 90 % aller Länder am linken Rand kleben. Gedeckelt wird
+  // nichts: logarithmisch ist Monaco nur noch gut eine Potenz über
+  // Bangladesch, und die Bevölkerungs-Kategorie trägt mit Vatikanstadt bis
+  // Indien sogar sechs Potenzen.
+  RankingCategory(
+    id: 'density', labelDe: 'Bevölkerungsdichte', emoji: '🏙️',
+    unit: 'Einw./km²', higherIsBetter: true,
+    getValue: (c) => (c.population != null && c.area != null && c.area! > 0)
+        ? c.population! / c.area!
+        : null,
+  ),
   RankingCategory(
     id: 'area', labelDe: 'Fläche', emoji: '🗺️',
     unit: 'km²', higherIsBetter: true,
@@ -381,11 +415,6 @@ final List<RankingCategory> rankingCategories = [
     id: 'highest_point', labelDe: 'Höchster Punkt', emoji: '⛰️',
     unit: 'm', higherIsBetter: true,
     getValue: (c) => hoechsterPunkt[c.iso2],
-  ),
-  RankingCategory(
-    id: 'inflation', labelDe: 'Inflationsrate', emoji: '📈',
-    unit: '%', higherIsBetter: true,
-    getValue: (c) => inflationsrate[c.iso2],
   ),
   RankingCategory(
     id: 'debt', labelDe: 'Staatsschulden', emoji: '💳',

@@ -76,10 +76,10 @@ const Map<String, String> schaetzenFaktenEn = {
       '{name} has the highest point on Earth.',
   'Der höchste Punkt in {name} liegt auf {val} m (Platz {rank}).':
       'The highest point in {name} is {val} m above sea level (rank {rank}).',
-  '{name} hat die höchste Inflationsrate der Welt.':
-      '{name} has the highest inflation rate in the world.',
-  'Die Inflationsrate in {name} liegt bei {val} % (Platz {rank}).':
-      "{name}'s inflation rate is {val}% (rank {rank}).",
+  '{name} ist das am dichtesten bevölkerte Land der Welt.':
+      '{name} is the most densely populated country in the world.',
+  'In {name} leben {val} Menschen pro km² (Platz {rank}).':
+      '{name} has {val} people per km² (rank {rank}).',
   '{name} hat die höchsten Staatsschulden relativ zur Wirtschaftsleistung.':
       '{name} has the highest government debt relative to the size of its economy.',
   'Die Staatsschulden in {name} liegen bei {val} % des BIP (Platz {rank}).':

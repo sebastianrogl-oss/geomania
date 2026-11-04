@@ -259,6 +259,43 @@ class SkalaService {
     );
   }
 
+  // ── Bevölkerungsdichte (Einwohner pro km²) ───────────────────────────────────
+  //
+  // Zwei Zweige wie bei bipProKopf/bevoelkerung: unterhalb von 20 Einw./km²
+  // (Mongolei 2,2, Australien 3,5, Kanada 4,1 — das untere Zehntel des
+  // Datensatzes) würde die Prozent-Formel unten eine Skala erzeugen, deren
+  // Schrittweite feiner ist als die Anzeige, also ein Regler, auf dem sich
+  // mehrere Stufen nicht unterscheiden lassen. Darüber greift die übliche
+  // adaptive Rechnung; der harte Deckel von 25 000 liegt knapp über Monaco
+  // (19 525), dem dichtesten Land im Datensatz.
+  static SkalaErgebnis bevoelkerungsdichte(double realVal, [int? seed]) {
+    if (realVal < 20) {
+      return SkalaErgebnis(
+          min: 0, max: (realVal * 6).clamp(10.0, 120.0), schritt: 0.5,
+          format: _fmtDichte);
+    }
+    final loRoh = (realVal * 0.15).clamp(1.0, realVal * 0.45);
+    final hiRoh = _hiMitHeadroom(realVal, 4.5, 2.0, 25000.0);
+    final (lo, hi) = _positioniere(realVal, loRoh, hiRoh, seed);
+    final s = _niceStep(hi - lo);
+    return SkalaErgebnis(
+      min: _roundDown(lo, s),
+      max: _roundUp(hi, s),
+      schritt: s,
+      format: _fmtDichte,
+    );
+  }
+
+  // Unter 10 Einw./km² mit einer Nachkommastelle: Mongolei (2,2), Namibia
+  // (3,2) und Australien (3,5) wären sonst alle drei "3" bzw. "2" und damit
+  // auf dem Regler nicht unterscheidbar. Darüber ganzzahlig mit
+  // Tausendertrennung (Monaco: "19.525 Einw./km²").
+  static String _fmtDichte(double v) {
+    final einheit = LocaleService.istEnglisch ? 'people/km²' : 'Einw./km²';
+    if (v < 10) return '${_dec(v, 1)} $einheit';
+    return '${_fmtInt(v.round())} $einheit';
+  }
+
   // ── Life expectancy (years) ──────────────────────────────────────────────────
   static SkalaErgebnis lebenserwartung(double realVal) {
     return SkalaErgebnis(
@@ -368,34 +405,6 @@ class SkalaService {
         min: 0, max: 9000, schritt: 10,
         format: (v) => '${_fmtInt(v.round())} m');
 
-  // ── Inflationsrate (%) ────────────────────────────────────────────────────────
-  static SkalaErgebnis inflationsrate(double realVal, [int? seed]) {
-    if (realVal < 10) {
-      return SkalaErgebnis(
-          min: 0, max: (realVal * 6).clamp(5.0, 40.0), schritt: 0.1,
-          format: (v) => '${_dec(v, 1)} %');
-    }
-    final hiRoh = _hiMitHeadroom(realVal, 3.0, 1.5, 450.0);
-    // min ist hier fest bei 0 (Inflation ist naturgemäß >=0 begrenzt) — die
-    // allgemeine _positioniere()-Verschiebung kann lo nicht unter 0 drücken,
-    // hier zieht daher direkt hi (statt lo) Richtung realVal, um realVal auch
-    // mal in der oberen Skalenhälfte zu positionieren.
-    final hi = seed == null
-        ? hiRoh
-        : () {
-            final ziel = 0.15 + Random(seed).nextDouble() * 0.65;
-            final neuHi = realVal / ziel;
-            return neuHi < realVal * 1.5 ? realVal * 1.5 : neuHi;
-          }();
-    final s = _niceStep(hi);
-    return SkalaErgebnis(
-      min: 0,
-      max: _roundUp(hi, s),
-      schritt: s,
-      format: (v) => '${_dec(v, 1)} %',
-    );
-  }
-
   // ── Staatsschulden (% des BIP) ─────────────────────────────────────────────────
   static SkalaErgebnis staatsschulden(double _) => SkalaErgebnis(
         min: 0, max: 300, schritt: 1,
@@ -421,7 +430,6 @@ class SkalaService {
         'forest',
         'corruption',
         'press_freedom',
-        'inflation',
       }.contains(rankingId);
 
   // ── Logarithmische Kategorien ─────────────────────────────────────────────
@@ -448,13 +456,21 @@ class SkalaService {
   //   gdpPerCapita      1,87  0,00     alcohol           0,70  0,00
   //   internet          1,81  0,00     highest_point     0,66  0,06
   //   minimumWage       1,26  0,00
-  //   inflation         1,02  0,00
+  //   density           2,31  0,21
   //
   // Die neun Kategorien rechts bleiben bewusst linear. Bei Prozent- und
   // Indexgrössen (Waldanteil, Korruption, Schulden, Glück) ist die 0 ein
   // echter, erreichbarer Wert und der Abstand zwischen 1 % und 2 % ist nicht
   // doppelt so bedeutsam wie der zwischen 50 % und 100 % — die
   // Verhältnis-Bewertung wäre dort schlicht falsch.
+  //
+  // density ist nach demselben Kriterium aufgenommen: 2,31 Länder je Runde
+  // im unteren Zehntel bei linearer Skala. Kein Wunder bei einer Spanne von
+  // 2,2 bis 19 525 — zieht Monaco oder Singapur die Runde auf, verschwindet
+  // der Unterschied zwischen vier normalen Ländern im Nichts.
+  //
+  // inflation stand hier ebenfalls (1,02 / 0,00); die Kategorie gibt es nicht
+  // mehr.
   //
   // ACHTUNG bei Erweiterungen: Eine logarithmische Skala verlangt einen
   // Wert > 0. Alle Fragen filtern zwar bereits auf getValue > 0, aber die
@@ -470,14 +486,14 @@ class SkalaService {
     'gdpPerCapita',
     'internet',
     'minimumWage',
-    'inflation',
+    'density',
   };
 
   /// Formatierfunktion für eine RankingCategory-ID, unabhängig vom
   /// tatsächlichen Wert. Ruft die jeweilige adaptive Funktion oben einmal
   /// mit einem großen Platzhalter-Wert auf (1e12 liegt über JEDER
   /// Mikrostaat-Sonderfall-Schwelle, siehe z.B. bipProKopf/flaeche/
-  /// mindestlohn/kuestenlinie/olympiaMedaillen/inflationsrate) — landet so
+  /// mindestlohn/kuestenlinie/olympiaMedaillen) — landet so
   /// zuverlässig im "normalen" Zweig, dessen Format-Funktion (anders als
   /// z.B. bei flaeche() der Mikrostaat-Zweig) für JEDEN späteren Wert
   /// passt, weil sie selbst wertabhängig abkürzt (_fmtArea/_fmtPop/…).
@@ -485,6 +501,7 @@ class SkalaService {
       switch (id) {
         'gdpPerCapita' => bipProKopf(1e12).format,
         'population' => bevoelkerung(1e12).format,
+        'density' => bevoelkerungsdichte(1e12).format,
         'area' => flaeche(1e12).format,
         'lifeExpectancy' => lebenserwartung(1e12).format,
         'minimumWage' => mindestlohn(1e12).format,
@@ -501,7 +518,6 @@ class SkalaService {
         'alcohol' => alkoholkonsum(1e12).format,
         'olympics' => olympiaMedaillen(1e12).format,
         'highest_point' => hoechsterPunkt(1e12).format,
-        'inflation' => inflationsrate(1e12).format,
         'debt' => staatsschulden(1e12).format,
         _ => (v) => v.round().toString(),
       };
@@ -589,7 +605,7 @@ class SkalaService {
   }
 
   /// Dispatcher: passende adaptive Skala für eine [RankingCategory]-ID (siehe
-  /// country_rankings.dart) — deckt alle 20 dort definierten Kategorien ab,
+  /// country_rankings.dart) — deckt alle dort definierten Kategorien ab,
   /// damit Preis-Schätzen dieselben Kategorien wie Higher/Lower und
   /// Ranking-Quiz nutzen kann.
   ///
@@ -600,6 +616,7 @@ class SkalaService {
       switch (id) {
         'gdpPerCapita' => bipProKopf(realVal, seed),
         'population' => bevoelkerung(realVal, seed),
+        'density' => bevoelkerungsdichte(realVal, seed),
         'area' => flaeche(realVal, seed),
         'lifeExpectancy' => lebenserwartung(realVal),
         'minimumWage' => mindestlohn(realVal, seed),
@@ -616,7 +633,6 @@ class SkalaService {
         'alcohol' => alkoholkonsum(realVal),
         'olympics' => olympiaMedaillen(realVal, seed),
         'highest_point' => hoechsterPunkt(realVal),
-        'inflation' => inflationsrate(realVal, seed),
         'debt' => staatsschulden(realVal),
         _ => throw ArgumentError('Unbekannte RankingCategory-ID: $id'),
       };

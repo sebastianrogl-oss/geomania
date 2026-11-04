@@ -527,6 +527,18 @@ const Map<String, double> hoechsterPunkt = {
 };
 
 // ── Inflationsrate (%, Verbraucherpreise Jahresdurchschnitt 2023, IWF) ────────
+//
+// DERZEIT VON KEINEM SPIELMODUS GENUTZT. Die Kategorie "Inflationsrate" ist
+// aus country_rankings.dart entfernt — in Higher/Lower und beim Schätzen war
+// sie die undankbarste von allen: ein Jahreswert, der sich nicht aus dem Land
+// ableiten lässt, bei dem schon das Vorzeichen wechselt und bei dem die
+// Türkei-/Argentinien-Ausreißer jede Runde kippen.
+//
+// Der Datensatz bleibt stehen und nicht gelöscht: Er ist recherchiert, die
+// Quelle ist dokumentiert, und er kostet nichts außer diesen Zeilen. Wer die
+// Kategorie zurückholen will, braucht wieder einen Eintrag in
+// rankingCategories und eine Skala in SkalaService (beides war
+// `id: 'inflation'`, siehe Git-Verlauf).
 const Map<String, double> inflationsrate = {
   // Europa
   'TR':53.9, 'HU':17.6, 'MD':13.5, 'UA':12.9, 'RS':12.1, 'PL':11.4,

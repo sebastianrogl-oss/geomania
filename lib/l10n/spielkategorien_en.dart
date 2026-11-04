@@ -1,7 +1,7 @@
 // Übersetzungen für die Vergleichskategorie-Labels, die von DREI Stellen
 // geteilt werden: _SpielKategorie (station_session_service.dart, 7
 // Kategorien für Sortier-Spiel/Preis-Schätzen im Lernpfad) und
-// RankingCategory (country_rankings.dart, 20 Kategorien für Higher/Lower,
+// RankingCategory (country_rankings.dart, die Kategorien für Higher/Lower,
 // Ranking-Quiz und die Preis-Schätzen-Tages-Challenge). Beide Klassen nutzen
 // denselben t()-Getter-Mechanismus, daher genügt eine gemeinsame Map.
 const Map<String, String> spielkategorienEn = {
@@ -24,7 +24,7 @@ const Map<String, String> spielkategorienEn = {
   'Alkoholkonsum': 'Alcohol consumption',
   'Olympia-Medaillen': 'Olympic medals',
   'Höchster Punkt': 'Highest point',
-  'Inflationsrate': 'Inflation rate',
+  'Bevölkerungsdichte': 'Population density',
   'Staatsschulden': 'National debt',
 
   // Einheiten, die bis zuletzt ohne englische Fassung waren. "% BIP" braucht
@@ -39,4 +39,5 @@ const Map<String, String> spielkategorienEn = {
   'Einwohner': 'people',
   'Jahre': 'years',
   'USD/Monat': 'USD/month',
+  'Einw./km²': 'people/km²',
 };

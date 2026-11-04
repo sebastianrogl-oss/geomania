@@ -315,12 +315,12 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
     // vergleichbar, statt Länder mit großen absoluten Werten zu bevorzugen
     // und Zwergstaaten/kleine Werte unfair zu bestrafen. Nutzt exakt dieselbe
     // Skala, die auch für die Slider-Marker-Positionierung gilt. Gilt jetzt
-    // AUCH für die Prozent-Kategorien (Inflation, Waldanteil, Korruption,
+    // AUCH für die Prozent-Kategorien (Waldanteil, Korruption,
     // Pressefreiheit) — die vorherige Sonderbehandlung mit fester absoluter
     // Prozentpunkte-Toleranz war über verschiedene Prozent-Kategorien nicht
     // fair vergleichbar (3 Punkte Abweichung bei "Kinder pro Frau", Skala
-    // 0-7, ist etwas völlig anderes als 3 Punkte bei "Inflation", Skala kann
-    // durch ein Ausreißer-Land 0-70 breit sein). Die skalen-relative Methode
+    // 0-7, ist etwas völlig anderes als 3 Punkte bei "Waldanteil", Skala
+    // 0-100). Die skalen-relative Methode
     // berücksichtigt automatisch, wie breit die jeweils gezogene Runden-Skala
     // tatsächlich ist.
     // Der Abstand kommt aus der Skala selbst (SkalaErgebnis.abstand): bei den
@@ -550,6 +550,21 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
                 '{name} ist das {rankOrd}-bevölkerungsreichste Land der Welt.',
                 {'name': name, 'rankOrd': _rangOrdinal(rank)},
               );
+      case 'density':
+        return rank == 1
+            ? t('{name} ist das am dichtesten bevölkerte Land der Welt.', {
+                'name': name,
+              })
+            : t(
+                'In {name} leben {val} Menschen pro km² (Platz {rank}).',
+                {
+                  'name': name,
+                  'val': realVal < 10
+                      ? realVal.toStringAsFixed(1)
+                      : '${realVal.round()}',
+                  'rank': rankStr,
+                },
+              );
       case 'area':
         return rank == 1
             ? t('{name} ist das größte Land der Welt nach Fläche.', {
@@ -716,19 +731,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
             : t(
                 'Der höchste Punkt in {name} liegt auf {val} m (Platz {rank}).',
                 {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
-              );
-      case 'inflation':
-        return rank == 1
-            ? t('{name} hat die höchste Inflationsrate der Welt.', {
-                'name': name,
-              })
-            : t(
-                'Die Inflationsrate in {name} liegt bei {val} % (Platz {rank}).',
-                {
-                  'name': name,
-                  'val': realVal.toStringAsFixed(1),
-                  'rank': rankStr,
-                },
               );
       case 'debt':
         return rank == 1

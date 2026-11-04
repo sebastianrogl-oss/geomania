@@ -456,6 +456,21 @@ class SoundService {
   /// Übernimmt den Schalter aus den Einstellungen.
   static void setzeTonAktiv(bool aktiv) => _tonAn = aktiv;
 
+  /// Was ausgelöst wurde, solange keine Spieler bereit waren — NUR FÜR TESTS.
+  ///
+  /// Im Test ist nie etwas geladen (es gibt keinen Audio-Stack), deshalb
+  /// landet dort JEDER ausgelöste Klang in [_verpasst]. Damit lässt sich
+  /// ablesen, was ausgelöst WURDE, ohne die Plattform-Kanäle nachzubauen —
+  /// derselbe Gedanke wie bei [iosSitzung], das öffentlich ist, damit ein
+  /// Test die Audio-Kategorie prüfen kann.
+  @visibleForTesting
+  static Iterable<Klang> get ausgeloestOhneSpieler => _verpasst.keys;
+
+  /// Leert [ausgeloestOhneSpieler] — NUR FÜR TESTS, damit ein Test zwei
+  /// Abschnitte getrennt beobachten kann.
+  @visibleForTesting
+  static void ausgeloesteVergessen() => _verpasst.clear();
+
   /// Spielt [klang], sofern der Ton eingeschaltet ist.
   ///
   /// [lautstaerke] von 0 bis 1, voreingestellt volle Stärke. Der Aufruf an den

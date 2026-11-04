@@ -709,13 +709,13 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
 
   void _sortierWeiter() {
     if (_session == null) return;
-    knopfRueckmeldung();
     if (_feedbackRichtig) {
       _faktErfassen();
       _session!.richtigeAntwortVerarbeiten();
     } else {
       _session!.falscheAntwortVerarbeiten();
     }
+    _weiterRueckmeldung();
     setState(() => _sortierGeprueft = false);
     _vorruecken();
   }
@@ -766,13 +766,13 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
 
   void _ketteWeiter() {
     if (_session == null) return;
-    knopfRueckmeldung();
     if (_feedbackRichtig) {
       _faktErfassen();
       _session!.richtigeAntwortVerarbeiten();
     } else {
       _session!.falscheAntwortVerarbeiten();
     }
+    _weiterRueckmeldung();
     setState(() {
       _ketteFertig = false;
       _ketteWeg = const [];
@@ -806,13 +806,13 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
 
   void _rankingWeiter() {
     if (_session == null) return;
-    knopfRueckmeldung();
     if (_feedbackRichtig) {
       _faktErfassen();
       _session!.richtigeAntwortVerarbeiten();
     } else {
       _session!.falscheAntwortVerarbeiten();
     }
+    _weiterRueckmeldung();
     setState(() {
       _rankingBestaetigt = false;
       _showFeedback = false;
@@ -822,13 +822,13 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
 
   void _preisWeiter() {
     if (_session == null) return;
-    knopfRueckmeldung();
     if (_feedbackRichtig) {
       _faktErfassen();
       _session!.richtigeAntwortVerarbeiten();
     } else {
       _session!.falscheAntwortVerarbeiten();
     }
+    _weiterRueckmeldung();
     setState(() => _preisBestaetigt = false);
     _vorruecken();
   }
@@ -843,17 +843,20 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
   // wird).
   void _weiterTippen() {
     if (_session == null) return;
-    // Der Weiter-Knopf ist der einzige Knopf, den der Spieler in einer
-    // Station immer wieder drückt — deshalb sitzt die Rückmeldung hier und
-    // nicht in den einzelnen Modus-Oberflächen. Klick oder Ton entscheidet
-    // [knopfRueckmeldung].
-    knopfRueckmeldung();
     if (_feedbackRichtig) {
       _faktErfassen();
       _session!.richtigeAntwortVerarbeiten();
     } else {
       _session!.falscheAntwortVerarbeiten();
     }
+    // Der Weiter-Knopf ist der einzige Knopf, den der Spieler in einer
+    // Station immer wieder drückt — deshalb sitzt die Rückmeldung hier und
+    // nicht in den einzelnen Modus-Oberflächen. Klick oder Ton entscheidet
+    // [knopfRueckmeldung]; OB überhaupt, [_weiterRueckmeldung].
+    //
+    // HINTER dem Verbuchen der Antwort, nicht davor: erst danach steht fest,
+    // ob als Nächstes der Halbzeit-Moment kommt (siehe _halbzeitFaelltAn).
+    _weiterRueckmeldung();
     if (_eingabeBestaetigt) {
       _textCtrl.clear();
       setState(() => _eingabeBestaetigt = false);
@@ -959,13 +962,7 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
   /// Aussage. Tages-Challenges laufen über eigene Screens und erreichen
   /// diesen Code ohnehin nie.
   Future<void> _halbzeitPruefen() async {
-    if (_halbzeitGezeigt || widget.istWiederholungsrunde) return;
-    final session = _session!;
-    final gesamt = session.aktiveFragen.length;
-    // Bei sehr kurzen Stationen ergibt ein Halbzeit-Moment keinen Sinn.
-    if (gesamt < 4) return;
-    if (session.aktuellerIndex != gesamt ~/ 2) return;
-
+    if (!_halbzeitFaelltAn()) return;
     _halbzeitGezeigt = true;
     _halbzeitFertig = Completer<void>();
     setState(() {
@@ -979,6 +976,52 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
       }
     });
     await _halbzeitFertig!.future;
+  }
+
+  /// Steht der Halbzeit-Moment als Nächstes an?
+  ///
+  /// Dieselbe Bedingung, nach der [_halbzeitPruefen] ihn zeigt — die Methode
+  /// fragt sie dort ab, damit beide Stellen nicht auseinanderlaufen können.
+  /// Gebraucht wird sie ein zweites Mal von [_weiterRueckmeldung].
+  ///
+  /// ERST NACH DEM VERBUCHEN DER ANTWORT aussagekräftig: davor steht
+  /// aktuellerIndex noch auf der beantworteten Frage, und aktiveFragen kann
+  /// durch eine falsche Antwort noch wachsen (die Frage wird neu eingereiht)
+  /// — beides geht in die Rechnung ein. Deshalb steht der Aufruf in den
+  /// Weiter-Handlern hinter richtigeAntwortVerarbeiten() bzw.
+  /// falscheAntwortVerarbeiten() und nicht davor.
+  bool _halbzeitFaelltAn() {
+    if (_halbzeitGezeigt || widget.istWiederholungsrunde) return false;
+    final session = _session;
+    if (session == null) return false;
+    final gesamt = session.aktiveFragen.length;
+    // Bei sehr kurzen Stationen ergibt ein Halbzeit-Moment keinen Sinn.
+    if (gesamt < 4) return false;
+    return session.aktuellerIndex == gesamt ~/ 2;
+  }
+
+  /// Die Rückmeldung auf den Weiter-Knopf — ausser der Halbzeit-Moment folgt.
+  ///
+  /// DER TON VOR DER ZWISCHENANIMATION. Der Halbzeit-Moment selbst spielt
+  /// keinen Klang; der kurze Ton, den man unmittelbar vor der
+  /// Coiny-Animation hörte, war der Knopfton dieses letzten Weiter-Tipps
+  /// ([Klang.knopf], 157 ms). Er klang, weil der Tipp, der die Animation
+  /// auslöst, derselbe gewöhnliche Weiter-Tipp ist wie jeder andere.
+  ///
+  /// Betroffen ist nur dieser EINE Tipp. Jeder andere Weiter-Knopf meldet
+  /// sich unverändert, und an der Ton-Logik selbst (Schalter,
+  /// Stummschalter/ambient, Klick-statt-Ton in [knopfRueckmeldung]) ändert
+  /// sich nichts.
+  ///
+  /// Unterdrückt wird die GANZE Rückmeldung, nicht nur ihr Ton: auf Geräten
+  /// mit Vibration ist [knopfRueckmeldung] ohnehin ein haptischer Klick und
+  /// gar kein Klang, und 150 ms später stösst der Halbzeit-Moment selbst
+  /// (HalbzeitInhalt, HaptikArt.mittel). Nur den Ton herauszunehmen hiesse,
+  /// die Entweder-oder-Entscheidung aus knopf_rueckmeldung.dart hier
+  /// nachzubauen — genau das, wogegen sie an einer Stelle steht.
+  void _weiterRueckmeldung() {
+    if (_halbzeitFaelltAn()) return;
+    knopfRueckmeldung();
   }
 
   void _halbzeitWeiter() {

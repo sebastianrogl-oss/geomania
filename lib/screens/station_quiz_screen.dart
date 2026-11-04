@@ -22,6 +22,7 @@ import '../services/skala_service.dart';
 import '../services/haptik_service.dart';
 import '../services/regler_rastung.dart';
 import '../services/knopf_rueckmeldung.dart';
+import '../services/sortier_bewertung.dart';
 import '../services/sound_service.dart';
 import '../services/station_session_service.dart';
 import '../services/streak_ziel_service.dart';
@@ -674,7 +675,16 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
     final frage = _session!.aktuelleFrage;
     if (frage == null) return;
     _stopCountdown();
-    final richtig = _sortierReihenfolge.join(',') == frage.richtigeAntwort;
+    // Verglichen werden die WERTE, nicht die gespeicherte Musterlösung:
+    // haben zwei Länder denselben Wert, ist jede Anordnung dieser beiden
+    // richtig (siehe SortierBewertung). Der frühere Vergleich
+    // "_sortierReihenfolge.join(',') == frage.richtigeAntwort" wertete
+    // genau eine der gleich guten Anordnungen als richtig — welche, hatte
+    // der Sortieralgorithmus entschieden, und der Spieler konnte es nicht
+    // wissen.
+    final werte = _sortierWerte(frage);
+    final richtig = SortierBewertung.istRichtig(
+        _sortierReihenfolge, (iso2) => werte[iso2]);
     _antwortRueckmeldung(richtig);
     setState(() {
       _sortierGeprueft = true;
@@ -683,6 +693,18 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
     });
     // Kein Auto-Timer: die Lösung mit Werten braucht Zeit zum Lesen —
     // der Nutzer bestätigt manuell mit "Weiter" (siehe _sortierWeiter).
+  }
+
+  /// Die Kategorie-Werte der Frage als Map iso2 -> Wert.
+  ///
+  /// Stehen im Frage-meta, weil die Auflösung sie ohnehin anzeigt (siehe
+  /// _sortierSpiel in station_session_service.dart). Fehlt der Eintrag wider
+  /// Erwarten, liefert die Map null — SortierBewertung behandelt das als
+  /// "unbekannt" und sortiert es nach hinten, statt zu werfen.
+  static Map<String, double?> _sortierWerte(Frage frage) {
+    final roh = frage.meta['werte'];
+    if (roh is! Map) return const {};
+    return roh.map((k, v) => MapEntry(k.toString(), (v as num?)?.toDouble()));
   }
 
   void _sortierWeiter() {
@@ -2511,13 +2533,18 @@ class _ErgebnisAnsicht extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final richtigeReihenfolge = frage.richtigeAntwort.split(',');
-    final werteRoh = frage.meta['werte'];
-    final werte = werteRoh is Map
-        ? werteRoh.map((k, v) => MapEntry(k.toString(), (v as num?)?.toDouble()))
-        : <String, double?>{};
+    final werte = _StationQuizScreenState._sortierWerte(frage);
     final einheit = frage.meta['einheit'] as String? ?? '';
     final kategorieLabel = frage.meta['kategorieLabel'] as String?;
+    // NICHT frage.richtigeAntwort: das ist eine beliebige der gleich guten
+    // Anordnungen. Gezeigt wird die, die innerhalb von Gleichstands-Gruppen
+    // die Reihenfolge des Spielers übernimmt — sonst stünde über einer
+    // Reihenfolge, die genauso richtig ist wie die seine, "so wäre es
+    // richtig gewesen". Weil die Musterlösung so am Zug ausgerichtet ist,
+    // stimmt der Platz-für-Platz-Vergleich darunter wieder mit der
+    // Werte-Bewertung in _sortierPruefen überein.
+    final richtigeReihenfolge = SortierBewertung.musterloesung(
+        nutzerReihenfolge, (iso2) => werte[iso2]);
     final anzahlRichtig = List.generate(richtigeReihenfolge.length,
         (i) => nutzerReihenfolge.indexOf(richtigeReihenfolge[i]) == i)
         .where((r) => r)

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/country_rankings.dart';
 import '../l10n/uebersetzungen.dart';
 import '../services/locale_service.dart';
+import '../services/sortier_bewertung.dart';
 import '../theme/app_theme.dart';
 
 // ── Category definition ───────────────────────────────────────────────────────
@@ -202,12 +203,28 @@ class _SortierSpielScreenState extends State<SortierSpielScreen>
     });
   }
 
+  /// Die Auflösung dieser Runde, an der Reihenfolge des Spielers ausgerichtet
+  /// — und damit auch die Grundlage der Bewertung. Siehe [SortierBewertung]:
+  /// stehen zwei Länder auf demselben Wert (beim BIP-Wachstum teilen sich
+  /// Frankreich und Italien 0,9 %), ist jede Anordnung dieser beiden richtig.
+  /// Der frühere Vergleich gegen _Round.correct wertete genau eine davon als
+  /// richtig, und welche das war, hatte der Sortieralgorithmus entschieden.
+  List<CountryRanking> _loesung() {
+    final cat = _rounds[_roundIdx].cat;
+    return SortierBewertung.musterloesung(_current, cat.getValue,
+        groessteZuerst: cat.higherFirst);
+  }
+
+  /// Dieselbe Zahl, die der Platz-für-Platz-Vergleich im Lösungs-Overlay
+  /// (_LoesungsKarte.isCorrect) ergibt — beide messen gegen [_loesung].
+  int _richtigAnzahl() {
+    final cat = _rounds[_roundIdx].cat;
+    return SortierBewertung.richtigeStellen(_current, cat.getValue,
+        groessteZuerst: cat.higherFirst);
+  }
+
   void _confirm() {
-    final correct = _rounds[_roundIdx].correct;
-    int pts = 0;
-    for (int i = 0; i < _kPerRound; i++) {
-      if (_current[i].iso2 == correct[i].iso2) pts += _kPtsPerCorrect;
-    }
+    final pts = _richtigAnzahl() * _kPtsPerCorrect;
     final allRichtig = pts == _kPerRound * _kPtsPerCorrect;
     setState(() {
       _answered = true;
@@ -436,11 +453,8 @@ class _SortierSpielScreenState extends State<SortierSpielScreen>
 
   Widget _buildLoesungsOverlay() {
     final round = _rounds[_roundIdx];
-    final correct = round.correct;
-    final richtigAnzahl = List.generate(
-      _kPerRound,
-      (i) => _current[i].iso2 == correct[i].iso2,
-    ).where((b) => b).length;
+    final correct = _loesung();
+    final richtigAnzahl = _richtigAnzahl();
     final istFinal = _roundIdx + 1 >= _kRounds;
 
     return SlideTransition(

@@ -14,7 +14,7 @@ const Map<String, String> spielkategorienEn = {
   'Küstenlinie': 'Coastline',
   'Mindestlohn': 'Minimum wage',
   'Internetgeschwindigkeit': 'Internet speed',
-  'Korruptionsindex': 'Corruption index',
+  'Korruptionsniveau': 'Corruption level',
   'Pressefreiheitsindex': 'Press freedom index',
   'Glücksindex': 'Happiness index',
   'Tourismuseinnahmen': 'Tourism revenue',

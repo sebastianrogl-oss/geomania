@@ -55,8 +55,34 @@ const Map<String, double> internetGeschwindigkeit = {
   'NR':   6.0, 'TV':   4.0,
 };
 
-// ── Korruptionswahrnehmungsindex (CPI 0-100, höher = weniger korrupt) ─────────
-const Map<String, double> korruptionsIndex = {
+// ── Korruption (Transparency International CPI 2023, umgerechnet) ────────────
+//
+// ZWEI MAPS, EIN DATENSATZ — und zwar mit Absicht:
+//
+// Der Rohdatensatz von Transparency International ist der CPI: 0-100, wobei
+// ein HOHER Wert WENIG Korruption bedeutet (Dänemark 90, Somalia 11). Genau
+// das war im Spiel das Problem — die Kategorie heißt "Korruption", und ein
+// Spieler liest einen hohen Wert als "viel Korruption". Bei Higher/Lower und
+// beim Sortieren wurde damit intuitiv richtiges Raten als falsch gewertet.
+//
+// [cpiTransparency] bleibt deshalb unangetastet der Rohdatensatz, damit ein
+// späterer Jahrgang 1:1 gegen die Veröffentlichung abgeglichen werden kann.
+// [korruptionsIndex] — das, was das Spiel benutzt — ist daraus abgeleitet:
+//
+//     korruptionsIndex = 100 - CPI
+//
+// Die Umkehrung ist exakt "100 minus Wert" und nichts Angepassteres, weil der
+// CPI per Definition auf der GESCHLOSSENEN Skala 0-100 lebt: 100 heißt "frei
+// von Korruption", 0 heißt "durch und durch korrupt". Die tatsächlich belegte
+// Spanne (11 bis 90) ist nur, was die Welt gerade hergibt, nicht die Skala
+// selbst — an ihr zu normieren würde die Länder gegeneinander verzerren und
+// wäre bei jedem neuen Jahrgang eine andere Rechnung.
+//
+// Nach der Umkehrung liegt die Spanne bei 10 (Dänemark) bis 89 (Somalia), und
+// ein hoher Wert heißt jetzt: mehr Korruption.
+//
+// Quelle: Transparency International, Corruption Perceptions Index 2023.
+const Map<String, double> cpiTransparency = {
   // Top Europa
   'DK': 90.0, 'FI': 87.0, 'NZ': 85.0, 'NO': 84.0, 'SE': 83.0,
   'SG': 83.0, 'CH': 82.0, 'NL': 80.0, 'LU': 78.0, 'DE': 78.0,
@@ -103,6 +129,15 @@ const Map<String, double> korruptionsIndex = {
   'FJ': 52.0, 'PG': 28.0, 'WS': 52.0, 'TO': 60.0, 'VU': 42.0,
   'SB': 42.0, 'PW': 55.0, 'MH': 52.0, 'NR': 45.0, 'TV': 48.0,
   'KI': 40.0, 'FM': 42.0,
+};
+
+/// Korruptionsniveau 0-100: HOHER Wert = VIEL Korruption (umgekehrter CPI).
+///
+/// Das ist die Map, die das Spiel benutzt — die Begründung steht über
+/// [cpiTransparency]. `final` statt `const`, weil sie berechnet wird; sie
+/// wird nur gelesen und hat keine const-Verwendungsstelle.
+final Map<String, double> korruptionsIndex = {
+  for (final e in cpiTransparency.entries) e.key: 100.0 - e.value,
 };
 
 // ── Pressefreiheitsindex (RSF 0-100, höher = mehr Freiheit) ──────────────────

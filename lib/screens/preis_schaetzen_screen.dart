@@ -608,14 +608,18 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
                 '{name} hat eine Download-Geschwindigkeit von {val} Mbps (Platz {rank}).',
                 {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
               );
+      // Platz 1 ist hier das KORRUPTESTE Land, nicht das sauberste: der
+      // Datensatz ist umgedreht (siehe korruptionsIndex in laender_daten.dart)
+      // und [pool] oben sortiert absteigend. Der alte Text ("eines der am
+      // wenigsten korrupten Länder") hätte danach genau das Gegenteil behauptet.
       case 'corruption':
         return rank <= 5
             ? t(
-                '{name} ist eines der am wenigsten korrupten Länder weltweit (Platz {rank}).',
+                '{name} gehört zu den korruptesten Ländern der Welt (Platz {rank}).',
                 {'name': name, 'rank': rankStr},
               )
             : t(
-                '{name} erreicht {val} von 100 Punkten im Korruptionsindex (Platz {rank}).',
+                '{name} erreicht {val} von 100 Punkten beim Korruptionsniveau — 100 wäre maximal korrupt (Platz {rank}).',
                 {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
               );
       case 'press_freedom':

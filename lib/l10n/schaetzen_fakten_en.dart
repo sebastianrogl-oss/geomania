@@ -36,10 +36,10 @@ const Map<String, String> schaetzenFaktenEn = {
       '{name} is one of the fastest countries for internet speed (rank {rank}).',
   '{name} hat eine Download-Geschwindigkeit von {val} Mbps (Platz {rank}).':
       '{name} has an average download speed of {val} Mbps (rank {rank}).',
-  '{name} ist eines der am wenigsten korrupten Länder weltweit (Platz {rank}).':
-      '{name} is one of the least corrupt countries in the world (rank {rank}).',
-  '{name} erreicht {val} von 100 Punkten im Korruptionsindex (Platz {rank}).':
-      '{name} scores {val} out of 100 on the Corruption Perceptions Index (rank {rank}).',
+  '{name} gehört zu den korruptesten Ländern der Welt (Platz {rank}).':
+      '{name} is one of the most corrupt countries in the world (rank {rank}).',
+  '{name} erreicht {val} von 100 Punkten beim Korruptionsniveau — 100 wäre maximal korrupt (Platz {rank}).':
+      '{name} scores {val} out of 100 for corruption level — 100 would be maximally corrupt (rank {rank}).',
   '{name} gehört zu den pressefreiesten Ländern der Welt (Platz {rank}).':
       '{name} is one of the countries with the greatest press freedom worldwide (rank {rank}).',
   '{name} erreicht {val} von 100 Punkten beim Pressefreiheitsindex (Platz {rank}).':

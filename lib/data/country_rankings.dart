@@ -324,8 +324,16 @@ final List<RankingCategory> rankingCategories = [
     unit: 'Mbps', higherIsBetter: true,
     getValue: (c) => internetGeschwindigkeit[c.iso2],
   ),
+  // Label und Emoji gehören zur Umkehrung des Datensatzes (siehe
+  // korruptionsIndex in laender_daten.dart): "Korruptionsindex" mit einer
+  // Medaille daneben las sich wie eine Auszeichnung — also wie der CPI, bei
+  // dem ein hoher Wert etwas GUTES ist. "Korruptionsniveau" ist in beide
+  // Richtungen eindeutig: ein höheres Niveau ist mehr Korruption. Das ist die
+  // einzige Stelle, an der die Richtung der Kategorie benannt wird; die
+  // Spiele selbst vergleichen nur Zahlen und drehen sich damit automatisch
+  // mit (higherIsBetter bleibt true = "größter Wert zuerst").
   RankingCategory(
-    id: 'corruption', labelDe: 'Korruptionsindex', emoji: '🏅',
+    id: 'corruption', labelDe: 'Korruptionsniveau', emoji: '💸',
     unit: '/ 100', higherIsBetter: true,
     getValue: (c) => korruptionsIndex[c.iso2],
   ),

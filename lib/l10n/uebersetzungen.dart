@@ -40,6 +40,7 @@ import 'spielkategorien_en.dart';
 import 'uebersetzungen_settings.dart';
 import 'uebersetzungen_stationquiz.dart';
 import 'uebersetzungen_tagesspiele.dart';
+import 'uebersetzungen_update.dart';
 import 'uebersetzungen_waehrungen.dart';
 import 'waehrungen_namen_en.dart';
 import 'uebersetzungen_widgets.dart';
@@ -71,6 +72,7 @@ final Map<String, String> uebersetzungen = {
   ...uebersetzungenQuiz,
   ...uebersetzungenStreakZiel,
   ...uebersetzungenSettings,
+  ...uebersetzungenUpdate,
   ...uebersetzungenLernpfad,
   ...uebersetzungenLernwelten,
   ...uebersetzungenMapQuiz,

@@ -3,6 +3,28 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // App-Konfiguration: ÖFFENTLICH LESBAR, von niemandem schreibbar.
+    //
+    // Hier steht die Mindest-Buildnummer für das erzwungene Update
+    // (app_konfiguration/update, siehe UpdateZwangService). Sie muss
+    // ÖFFENTLICH lesbar sein, und das ist kein Versehen: Die Sperre greift
+    // VOR der Anmeldung — eine Sperre, die erst nach dem Login wirkt, wäre
+    // für jeden wirkungslos, der gar nicht angemeldet ist. Zu diesem
+    // Zeitpunkt ist request.auth null.
+    //
+    // Unbedenklich, weil darin nichts steht, was nicht jeder wissen darf:
+    // eine Versionsnummer und zwei Store-Adressen. Beides steht so oder so
+    // in den Stores.
+    //
+    // KEIN Schreibrecht, auch nicht für angemeldete Nutzer. Wer die Schwelle
+    // setzen könnte, könnte die ganze Nutzerbasis aussperren — eingetragen
+    // wird ausschliesslich über die Firebase-Konsole bzw. das Admin-SDK, und
+    // die gehen an den Regeln vorbei.
+    match /app_konfiguration/{dokument} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Spieler-Profil: nur der Besitzer darf sein eigenes Dokument lesen/schreiben.
     //
     // Das {document=**} am Ende ist NICHT kosmetisch: Regeln vererben sich in

@@ -18,6 +18,7 @@ import 'services/onboarding_service.dart';
 import 'services/sound_service.dart';
 import 'services/spielstand_sync.dart';
 import 'services/update_neustart_service.dart';
+import 'services/update_zwang_service.dart';
 import 'services/urgestein_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/rangliste_screen.dart';
@@ -25,6 +26,7 @@ import 'screens/profil_screen.dart';
 import 'screens/anmelde_screen.dart';
 import 'widgets/gradnetz.dart';
 import 'screens/anzeigename_screen.dart';
+import 'screens/update_erzwungen_screen.dart';
 import 'screens/willkommen_screen.dart';
 import 'theme/app_theme.dart';
 import 'theme/scroll_verhalten.dart';
@@ -185,6 +187,20 @@ class StartWrapper extends StatefulWidget {
 }
 
 class _StartWrapperState extends State<StartWrapper> with WidgetsBindingObserver {
+  /// null = noch nicht geprüft; true = diese Fassung ist zu alt.
+  ///
+  /// GEPRÜFT WIRD VOR ALLEM ANDEREN, auch vor der Anmeldung — eine Sperre,
+  /// die erst nach dem Login greift, wäre für jeden wirkungslos, der gar
+  /// nicht angemeldet ist. Deshalb ist die Schwelle in den Firestore-Regeln
+  /// öffentlich lesbar.
+  ///
+  /// UND ES WIRD DARAUF GEWARTET, statt die App zu zeigen und die Sperre
+  /// nachzuschieben: Sonst könnte der Spieler in der Zwischenzeit eine
+  /// Station öffnen, und die Sperre erschiene UNTER der gepushten Route. Die
+  /// Wartezeit ist durch [UpdateZwangService.zeitfenster] gedeckelt und läuft
+  /// neben der Namensprüfung, die den Start ohnehin aufhält.
+  bool? _updateNoetig;
+
   /// null = noch nicht gelesen. Solange bleibt der Bildschirm leer statt für
   /// einen Sekundenbruchteil den Willkommens-Screen zu zeigen, den ein alter
   /// Spieler gar nicht sehen soll.
@@ -204,6 +220,7 @@ class _StartWrapperState extends State<StartWrapper> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _pruefeUpdate();
     _ladeOnboardingStand();
     _pruefeName();
     // Kein eigener Aufruf für den Programmstart nötig: authStateChanges
@@ -220,6 +237,16 @@ class _StartWrapperState extends State<StartWrapper> with WidgetsBindingObserver
       // dabei etwas, meldet es der Abgleich über FortschrittService.
       if (nutzer != null) unawaited(SpielstandSync.beimAnmelden());
     });
+  }
+
+  /// Fragt die serverseitige Mindest-Buildnummer ab.
+  ///
+  /// [UpdateZwangService.mussAktualisieren] wirft nicht und liefert in jedem
+  /// Fehlerfall false — hier ist deshalb kein try nötig, und es gibt keinen
+  /// Weg, auf dem _updateNoetig aus Versehen true wird.
+  Future<void> _pruefeUpdate() async {
+    final noetig = await UpdateZwangService.mussAktualisieren();
+    if (mounted) setState(() => _updateNoetig = noetig);
   }
 
   Future<void> _pruefeName() async {
@@ -261,50 +288,17 @@ class _StartWrapperState extends State<StartWrapper> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     // Reihenfolge beim allerersten Start:
-    // Anmeldung -> Name -> Willkommen -> Lernpfad.
+    // Update-Sperre -> Anmeldung -> Name -> Willkommen -> Lernpfad.
+    //
+    // Die Sperre steht ganz vorn, weil sie für JEDEN gelten muss, auch für
+    // den nicht angemeldeten Spieler.
+    if (_updateNoetig == null) return _wartenAnsicht();
+    if (_updateNoetig == true) return const UpdateErzwungenScreen();
     if (!AuthService.istAngemeldetFuerApp) {
       return AnmeldeScreen(onAngemeldet: _pruefeName);
     }
     if (_nameGewaehlt == null || _willkommenGezeigt == null) {
-      // Kein leerer Bildschirm mehr, sondern derselbe Hintergrund wie auf den
-      // Einstiegs-Screens. Vorher stand hier eine nackte Farbfläche: Das
-      // Gradnetz verschwand für die Dauer der Firestore-Abfrage — am Gerät
-      // gemessen bis zu 1,2 s — und kam danach zurück. Jetzt bleibt der
-      // Untergrund über den ganzen Übergang stehen.
-      //
-      // schritt 0, also die Drehung des Anmelde-Screens: Diese Wartezeit
-      // gehört noch zum Anfang des Einstiegs. So ändert sich das Netz während
-      // des Wartens gar nicht, und die Drehung passiert erst beim Wechsel auf
-      // den Zielscreen — ein Übergang statt zweier.
-      return Scaffold(
-        backgroundColor: kHintergrund,
-        body: GradnetzHintergrund(
-          schritt: 0,
-          // Ein Zeichen, dass gearbeitet wird — aber erst, wenn es sich
-          // lohnt. Der Normalfall ist unter einer Sekunde durch; ein Kringel,
-          // der dabei kurz aufblitzt, wirkt hektischer als gar keiner.
-          // Bleibt es länger, sieht der Nutzer sonst eine leere Fläche und
-          // hält die App für kaputt.
-          child: FutureBuilder<void>(
-            future: Future<void>.delayed(const Duration(milliseconds: 1200)),
-            builder: (context, schnappschuss) {
-              if (schnappschuss.connectionState != ConnectionState.done) {
-                return const SizedBox.expand();
-              }
-              return const Center(
-                child: SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: Color(0xFF4A9E4A),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      );
+      return _wartenAnsicht();
     }
     if (_nameGewaehlt == false) {
       return AnzeigenameScreen(
@@ -320,6 +314,53 @@ class _StartWrapperState extends State<StartWrapper> with WidgetsBindingObserver
     // Hauptbereich (Lernpfad, Rangliste, Profil, untere Leiste) bliebe dann
     // in der alten Sprache stehen.
     return MainScreen();
+  }
+
+  /// Der Übergang, solange noch etwas geladen wird.
+  ///
+  /// Kein leerer Bildschirm, sondern derselbe Hintergrund wie auf den
+  /// Einstiegs-Screens. Vorher stand hier eine nackte Farbfläche: Das
+  /// Gradnetz verschwand für die Dauer der Firestore-Abfrage — am Gerät
+  /// gemessen bis zu 1,2 s — und kam danach zurück. Jetzt bleibt der
+  /// Untergrund über den ganzen Übergang stehen.
+  ///
+  /// schritt 0, also die Drehung des Anmelde-Screens: Diese Wartezeit gehört
+  /// noch zum Anfang des Einstiegs. So ändert sich das Netz während des
+  /// Wartens gar nicht, und die Drehung passiert erst beim Wechsel auf den
+  /// Zielscreen — ein Übergang statt zweier.
+  ///
+  /// Zwei Aufrufer: die Update-Prüfung und die Namens-/Onboarding-Abfrage.
+  /// Dieselbe Ansicht, damit zwischen den beiden Wartezeiten nichts flackert.
+  Widget _wartenAnsicht() {
+    return Scaffold(
+      backgroundColor: kHintergrund,
+      body: GradnetzHintergrund(
+        schritt: 0,
+        // Ein Zeichen, dass gearbeitet wird — aber erst, wenn es sich
+        // lohnt. Der Normalfall ist unter einer Sekunde durch; ein Kringel,
+        // der dabei kurz aufblitzt, wirkt hektischer als gar keiner.
+        // Bleibt es länger, sieht der Nutzer sonst eine leere Fläche und
+        // hält die App für kaputt.
+        child: FutureBuilder<void>(
+          future: Future<void>.delayed(const Duration(milliseconds: 1200)),
+          builder: (context, schnappschuss) {
+            if (schnappschuss.connectionState != ConnectionState.done) {
+              return const SizedBox.expand();
+            }
+            return const Center(
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: Color(0xFF4A9E4A),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 

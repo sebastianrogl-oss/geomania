@@ -28,8 +28,14 @@ const Map<String, String> uebersetzungenSettings = {
   'Der gesamte Fortschritt wird zurückgesetzt.':
       'All progress will be reset.',
   'Bist du sicher?': 'Are you sure?',
-  'Das setzt deinen Lernpfad-Fortschritt zurück (Stationen, Kontinente). Deine Tages-Challenge-Ergebnisse und Ranglisten bleiben davon unberührt.':
-      'This resets your learning path progress (stations, continents). Your daily challenge results and leaderboards remain unaffected.',
+  // Der deutsche Text hat den Satz über die Cloud dazubekommen (der
+  // Fortschritt liegt nicht nur auf diesem Gerät) — der Schlüssel war danach
+  // ein anderer, und die englische Fassung lief ins Leere. Genau die Art
+  // Lücke, die test/uebersetzungen_vollstaendig_test.dart jetzt findet.
+  'Das setzt deinen Lernpfad-Fortschritt zurück (Stationen, Kontinente) — auf diesem Gerät und in deinem Konto, also auch auf allen anderen Geräten. Deine Tages-Challenge-Ergebnisse und Ranglisten bleiben davon unberührt.':
+      'This resets your learning path progress (stations, continents) — on this device and in your account, so on all your other devices too. Your daily challenge results and leaderboards remain unaffected.',
+  'Zurücksetzen nicht möglich — keine Verbindung. Bitte später noch einmal versuchen.':
+      'Reset not possible — no connection. Please try again later.',
   'Zurücksetzen': 'Reset',
   '✅ Fortschritt wurde zurückgesetzt': '✅ Progress has been reset',
 
@@ -46,4 +52,11 @@ const Map<String, String> uebersetzungenSettings = {
   'Kein Browser gefunden': 'No browser found',
 
   'Einstellungen': 'Settings',
+
+  // Gleich geschrieben in beiden Sprachen. Die Einträge stehen trotzdem hier:
+  // Ein Schlüssel, der fehlt, weil die Übersetzung zufällig dasselbe Wort
+  // ist, sieht genauso aus wie einer, den jemand vergessen hat — und die
+  // Vollständigkeitsprüfung kann die beiden nicht unterscheiden.
+  'Vibration': 'Vibration',
+  'Version': 'Version',
 };

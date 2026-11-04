@@ -40,4 +40,12 @@ const Map<String, String> spielkategorienEn = {
   'Jahre': 'years',
   'USD/Monat': 'USD/month',
   'Einw./km²': 'people/km²',
+
+  // Gleich geschrieben in beiden Sprachen. Die Einträge stehen trotzdem hier:
+  // Ein Schlüssel, der fehlt, weil die Übersetzung zufällig dasselbe Wort
+  // ist, sieht genauso aus wie einer, den jemand vergessen hat — und
+  // test/uebersetzungen_vollstaendig_test.dart kann die beiden nicht
+  // unterscheiden.
+  'km': 'km',
+  'km²': 'km²',
 };

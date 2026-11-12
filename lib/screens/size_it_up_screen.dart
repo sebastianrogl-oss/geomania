@@ -87,18 +87,16 @@ double _aufloesungsHoehe(BuildContext context) =>
 /// ══ WAS HIER NOCH FEHLT ════════════════════════════════════════════════════
 ///
 /// Alles Drumherum: tägliche Paarauswahl, fünf Runden, Ergebniskarten,
-/// Streak, Rangliste. Diese Fassung nimmt das Paar als Parameter und endet
-/// nach einer Runde — genug, um das Gefühl von Regler und Auflösung zu
-/// beurteilen, bevor das Gerüst darum herum gebaut wird.
+/// Streak, Rangliste. Diese Fassung spielt eine feste Liste von Übungspaaren
+/// durch ([kUebungsPaare]) und zählt dabei nichts mit — genug, um das Gefühl
+/// von Regler und Auflösung zu beurteilen, bevor das Gerüst darum herum
+/// gebaut wird.
 class SizeItUpScreen extends StatefulWidget {
-  final String isoA;
-  final String isoB;
+  /// Die Paare, die durchgespielt werden. Die Voreinstellung ist die
+  /// ausgesuchte Übungsliste; ein Test kann eigene übergeben.
+  final List<LaenderPaar> paare;
 
-  const SizeItUpScreen({
-    super.key,
-    this.isoA = 'DE',
-    this.isoB = 'FR',
-  });
+  const SizeItUpScreen({super.key, this.paare = kUebungsPaare});
 
   @override
   State<SizeItUpScreen> createState() => _SizeItUpScreenState();
@@ -121,20 +119,22 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
   double? _tippAnteil;
   int _punkte = 0;
 
+  /// Welches Paar aus [SizeItUpScreen.paare] gerade dran ist.
+  int _paarIndex = 0;
+
   late final AnimationController _fahrt;
   Animation<double>? _fahrtAnim;
 
-  CountryRanking? get _landA =>
+  LaenderPaar get _paar => widget.paare[_paarIndex];
+
+  CountryRanking? _land(String iso2) =>
       countryRankings.cast<CountryRanking?>().firstWhere(
-            (c) => c?.iso2 == widget.isoA,
+            (c) => c?.iso2 == iso2,
             orElse: () => null,
           );
 
-  CountryRanking? get _landB =>
-      countryRankings.cast<CountryRanking?>().firstWhere(
-            (c) => c?.iso2 == widget.isoB,
-            orElse: () => null,
-          );
+  CountryRanking? get _landA => _land(_paar.$1);
+  CountryRanking? get _landB => _land(_paar.$2);
 
   /// Das wahre Flächenverhältnis B:A aus dem Datensatz.
   double get _echtesVerhaeltnis {
@@ -161,11 +161,24 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
 
   Future<void> _laden() async {
     final ringe = await ladeGeoRinge();
-    // Die beiden Länder in der feineren Einzelauflösung nachladen — bei einem
-    // Spiel, dessen ganze Aussage in der Fläche liegt, ist die gröbere
-    // Weltkarte zu grob.
-    await ladeFeineUmrisse(ringe, [widget.isoA, widget.isoB]);
-    if (mounted) setState(() => _ringe = ringe);
+    // ERST DAS AKTUELLE PAAR, dann der Rest: Die feineren Einzeldateien sind
+    // zusammen einige Megabyte, und auf das erste Bild soll niemand warten,
+    // bis auch das zwölfte Paar geladen ist. Für ein Spiel, dessen ganze
+    // Aussage in der Fläche liegt, ist die gröbere Weltkarte zu grob —
+    // deshalb überhaupt der zweite Schritt.
+    await ladeFeineUmrisse(ringe, [_paar.$1, _paar.$2]);
+    if (!mounted) return;
+    setState(() => _ringe = ringe);
+
+    final rest = widget.paare
+        .expand((p) => [p.$1, p.$2])
+        .toSet()
+        .difference({_paar.$1, _paar.$2});
+    if (rest.isEmpty) return;
+    await ladeFeineUmrisse(ringe, rest);
+    // Neu zeichnen, damit ein schon sichtbares Paar den feineren Umriss
+    // bekommt, falls es inzwischen gewechselt wurde.
+    if (mounted) setState(() {});
   }
 
   void _ziehen(double anteil) {
@@ -191,15 +204,19 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
     _fahrt.forward(from: 0);
   }
 
-  void _nochmal() {
+  void _naechstesPaar() {
     knopfRueckmeldung();
     _fahrt.stop();
     _fahrtAnim = null;
     _rastung.ruecksetzen();
     setState(() {
+      // Rundherum, damit sich die Liste beliebig oft durchspielen lässt.
+      _paarIndex = (_paarIndex + 1) % widget.paare.length;
       _bestaetigt = false;
       _tippAnteil = null;
       _punkte = 0;
+      // Zurück auf ×1: Jede Runde beginnt an derselben Stelle, sonst wäre
+      // die vorige Antwort ein Anhaltspunkt für die nächste.
       _anteil = 0.5;
     });
   }
@@ -216,6 +233,25 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
         elevation: 0,
         title: const Text('Size It Up',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        actions: [
+          // Zähler statt Fortschrittsbalken: Hier wird nichts abgeschlossen,
+          // die Liste läuft im Kreis. Er sagt nur, wo man gerade ist — damit
+          // sich ein auffälliges Paar beim Berichten benennen lässt.
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: Text(
+                '${_paarIndex + 1} / ${widget.paare.length}',
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -289,9 +325,11 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
                             const SizedBox(height: _kAbstandReglerKnopf),
                             _Knopf(
                               key: const ValueKey('size_it_up_knopf'),
-                              text:
-                                  _bestaetigt ? t('Nochmal') : t('Bestätigen'),
-                              onTap: _bestaetigt ? _nochmal : _bestaetigen,
+                      text: _bestaetigt
+                                  ? t('Nächstes Paar')
+                                  : t('Bestätigen'),
+                              onTap:
+                                  _bestaetigt ? _naechstesPaar : _bestaetigen,
                             ),
                           ],
                         ),

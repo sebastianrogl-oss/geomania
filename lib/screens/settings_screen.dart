@@ -28,6 +28,7 @@ import '../l10n/uebersetzungen.dart';
 import '../widgets/abzeichen_popup.dart';
 import '../services/abzeichen_service.dart';
 import '../widgets/streak_feier_overlay.dart';
+import 'size_it_up_screen.dart';
 import 'station_quiz_screen.dart';
 import 'streak_ziel_screen.dart';
 import '../theme/app_theme.dart';
@@ -1346,6 +1347,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: t('Testmodus: bestimmtes Land/Modus öffnen'),
                   titleColor: const Color(0xFFB8570A),
                   onTap: _testmodusOeffnen,
+                ),
+                // Size It Up ist noch nicht in die Tages-Challenges
+                // eingebettet (Phase 3) und von nirgends sonst erreichbar.
+                // Dasselbe Vorgehen wie beim Länder-Ranking, als es noch
+                // nicht im Lernpfad stand: erst über den Debug-Bereich
+                // spielbar machen, dann einbauen. Der Eintrag fliegt raus,
+                // sobald das Spiel seinen richtigen Platz hat.
+                _Zeile(
+                  icon: Icons.straighten_rounded,
+                  title: t('Size It Up ausprobieren (Debug)'),
+                  titleColor: const Color(0xFFB8570A),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SizeItUpScreen(),
+                    ),
+                  ),
                 ),
                 _Zeile(
                   icon: Icons.local_fire_department_rounded,

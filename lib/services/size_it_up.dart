@@ -114,6 +114,50 @@ List<double> reglerMarkenKurz() => const [
       1 / 5, 1 / 3, 2 / 3, 1.5, 3, 5,
     ];
 
+// ── Übungspaare ──────────────────────────────────────────────────────────────
+
+/// Ein Länderpaar: A ist der Bezug, B wird geschätzt.
+typedef LaenderPaar = (String a, String b);
+
+/// Die Paare des Übungsmodus (Phase 1, erreichbar über den Debug-Bereich).
+///
+/// AUSGESUCHT, NICHT GEWÜRFELT — der Übungsmodus soll das ganze Spiel zeigen,
+/// nicht eine zufällige Ecke davon. Drei Kriterien:
+///
+///  1. ÜBER DAS GANZE SPEKTRUM. Die Verhältnisse liegen von ×0,28 bis ×3,3
+///     gleichmäßig auf der logarithmischen Achse — jede Stelle des Reglers
+///     kommt einmal vor. Mit lauter Paaren nahe ×1 (und davon gibt es unter
+///     bekannten Ländern die meisten) ließe sich weder der Regler noch die
+///     Bühne beurteilen.
+///  2. VERSCHIEDENE FORMEN. Kompakte Klötze (Deutschland, Ägypten), lange
+///     dünne Länder (Chile, Norwegen, Schweden), Inseln und Inselketten
+///     (Japan, Großbritannien, Kuba, Island, Neuseeland) und ein flacher
+///     Streifen (Nepal). Genau hier zeigt sich, ob die Normierung über die
+///     FLÄCHE statt über die Bounding-Box trägt.
+///  3. BEKANNTE LÄNDER. Ein Umriss, den man nicht erkennt, macht aus der
+///     Schätzung ein Ratespiel.
+///
+/// Kein Land kommt öfter als zweimal vor. Die Reihenfolge ist fest und wird
+/// nicht gemischt: Beim Ausprobieren soll sich "Paar 7" auf dasselbe Paar
+/// beziehen wie beim letzten Durchgang.
+///
+/// Die Tages-Challenge (Phase 2) zieht ihre Paare später selbst aus dem
+/// Datensatz; diese Liste bleibt dem Übungsmodus.
+const List<LaenderPaar> kUebungsPaare = [
+  ('DE', 'FR'), // ×1,54 — der Einstieg: zwei Nachbarn, leicht verschieden
+  ('IT', 'AT'), // ×0,28 — deutlich kleiner
+  ('JP', 'GR'), // ×0,35 — Inselkette gegen Halbinsel
+  ('GB', 'CU'), // ×0,45 — zwei Inseln
+  ('EG', 'FR'), // ×0,55
+  ('MA', 'PL'), // ×0,70
+  ('SE', 'ES'), // ×1,12 — lang und dünn gegen kompakt, fast gleich groß
+  ('KE', 'TR'), // ×1,35
+  ('CL', 'PE'), // ×1,70 — der Formtest schlechthin
+  ('NP', 'NO'), // ×2,20 — flacher Streifen gegen Fjordküste
+  ('NZ', 'CL'), // ×2,80
+  ('IS', 'FI'), // ×3,29 — Insel gegen Festland, am oberen Ende
+];
+
 // ── Bewertung ────────────────────────────────────────────────────────────────
 
 /// Höchstpunktzahl je Runde — dieselbe wie beim großen Schätzen, damit sich

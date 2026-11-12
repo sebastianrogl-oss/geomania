@@ -215,16 +215,18 @@ void main() {
   group('Gegen die echten Umrisse', () {
     late Map<String, List<List<Offset>>> ringe;
 
-    // Absichtlich die unbequemen Formen: lang und dünn, breit und flach,
-    // Archipel, Zwergstaat, Riese.
-    const paare = <Paar>[
-      ('DE', 'FR'), ('FR', 'DE'),
-      ('CL', 'NP'), ('NP', 'CL'),
-      ('ID', 'MN'), ('IS', 'PT'),
-      ('RU', 'CN'), ('LU', 'BE'),
-      ('NO', 'IT'), ('JP', 'DE'),
-      ('EG', 'ZA'), ('AU', 'IN'),
+    // JEDES ÜBUNGSPAAR wird durchgerechnet — die Liste steht nicht noch
+    // einmal hier, sondern kommt aus dem Code. Ein neues Paar ist damit
+    // automatisch mitgeprüft, statt dass jemand daran denken muss.
+    //
+    // Dazu Paare, die der Übungsmodus NICHT enthält, aber die Rechnung an den
+    // Rand bringen: der Riese gegen den Riesen, der Zwerg gegen den Nachbarn,
+    // der Archipel, das lange dünne Land in beide Richtungen.
+    const zusatz = <Paar>[
+      ('RU', 'CN'), ('LU', 'BE'), ('ID', 'MN'),
+      ('NP', 'CL'), ('AU', 'IN'), ('FR', 'DE'),
     ];
+    final paare = <Paar>[...kUebungsPaare, ...zusatz];
 
     setUpAll(() async {
       ringe = await ladeGeoRinge();
@@ -289,6 +291,48 @@ void main() {
         expect(kante, greaterThanOrEqualTo(kBMindestKante - 0.01),
             reason: '${p.$1}/${p.$2}: B am unteren Anschlag nur $kante px');
       }
+    });
+
+    test('jedes Übungspaar liegt im spielbaren Bereich', () {
+      // Die Wahrheit muss auf dem Regler liegen, sonst ist die Runde nicht
+      // lösbar — und sie soll nicht am Anschlag kleben, sonst verrät die
+      // Position sie.
+      for (final p in kUebungsPaare) {
+        final r = _flaeche(p.$2) / _flaeche(p.$1);
+        expect(r, greaterThan(kVerhaeltnisMin * 1.3),
+            reason: '${p.$1}/${p.$2}: ×$r klebt am unteren Anschlag');
+        expect(r, lessThan(kVerhaeltnisMax / 1.3),
+            reason: '${p.$1}/${p.$2}: ×$r klebt am oberen Anschlag');
+      }
+    });
+
+    test('die Übungspaare decken das Spektrum ab', () {
+      // Lauter Paare nahe ×1 wären als Übung wertlos: Weder Regler noch
+      // Bühne ließen sich daran beurteilen.
+      final sk = verhaeltnisSkala();
+      final positionen = kUebungsPaare
+          .map((p) => sk.positionVon(_flaeche(p.$2) / _flaeche(p.$1)))
+          .toList()
+        ..sort();
+      expect(positionen.first, lessThan(0.25),
+          reason: 'kein deutlich kleineres B dabei');
+      expect(positionen.last, greaterThan(0.75),
+          reason: 'kein deutlich größeres B dabei');
+      // Keine Lücke über ein Viertel des Reglers.
+      for (var i = 1; i < positionen.length; i++) {
+        expect(positionen[i] - positionen[i - 1], lessThan(0.25),
+            reason: 'Lücke zwischen ${positionen[i - 1]} und ${positionen[i]}');
+      }
+    });
+
+    test('kein Land ist im Übungsmodus überrepräsentiert', () {
+      final zaehler = <String, int>{};
+      for (final p in kUebungsPaare) {
+        zaehler[p.$1] = (zaehler[p.$1] ?? 0) + 1;
+        zaehler[p.$2] = (zaehler[p.$2] ?? 0) + 1;
+      }
+      final zuOft = zaehler.entries.where((e) => e.value > 2).toList();
+      expect(zuOft, isEmpty, reason: 'zu oft dabei: $zuOft');
     });
 
     testWidgets('was man sieht, ist was bewertet wird', (tester) async {

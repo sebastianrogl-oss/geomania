@@ -7,11 +7,9 @@ const Map<String, String> uebersetzungenSizeItUp = {
   'Wie groß ist {b} im Vergleich zu {a}?':
       'How big is {b} compared to {a}?',
 
-  // Der Knopf heißt in der Phase-1-Fassung "Nochmal", weil dort eine einzelne
-  // Runde beliebig oft gespielt werden kann. In der Tages-Challenge wird
-  // daraus "Weiter" — der Eintrag bleibt trotzdem, solange der Übungsmodus
-  // existiert.
-  'Nochmal': 'Again',
+  // Der Übungsmodus spielt eine Liste von Paaren durch; in der
+  // Tages-Challenge wird daraus "Weiter".
+  'Nächstes Paar': 'Next pair',
 
   '{p} Punkte': '{p} points',
   'Genau getroffen — {echt}': 'Spot on — {echt}',

@@ -105,3 +105,7 @@ app.*.map.json
 
 # Web related
 /web/flutter_service_worker.js
+
+# Vergleichsbilder, die flutter_test bei einem fehlgeschlagenen Golden-Test
+# ablegt (test/bilder/ sind die ECHTEN Vorlagen und gehoeren ins Repo).
+test/failures/

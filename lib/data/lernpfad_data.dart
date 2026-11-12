@@ -1415,16 +1415,18 @@ List<String> lernModusAnleitung(LernModus m) => switch (m) {
 /// sie auseinanderlaufen zu lassen.
 ///
 /// Der Text verspricht ausdrücklich KEINE Tippfehler-Toleranz — die gibt es
-/// nicht. normalisiereEingabe() in station_quiz_screen.dart vereinheitlicht
-/// Groß-/Kleinschreibung, bildet Umlaute und Akzente auf ASCII ab und
-/// behandelt Bindestriche, Apostrophe und Mehrfach-Leerzeichen gleich; dazu
-/// kommen die gepflegten Zweitnamen aus laender_aliase.dart. Ein echter
-/// Vertipper wie "Deutschlnad" gilt aber als falsch. Etwas anderes zu
-/// behaupten wäre ein Versprechen, das die App nicht einlöst.
-final String _kEingabeHinweis =
-    t('Groß- und Kleinschreibung ist egal, und Umlaute darfst du umschreiben '
-        '— "Suedafrika" gilt genauso wie "Südafrika". Gängige Zweitnamen wie '
-        '"USA" oder "Holland" zählen ebenfalls.');
+/// nicht. eingabeStimmt() in services/eingabe_vergleich.dart vereinheitlicht
+/// Groß-/Kleinschreibung, führt diakritische Zeichen auf ihren
+/// Grundbuchstaben zurück (bei deutschen Umlauten gilt beides, "Brussel" und
+/// "Bruessel") und lässt Bindestriche, Apostrophe, Punkte und Leerzeichen
+/// ganz weg; dazu kommen die gepflegten Zweitnamen aus laender_aliase.dart.
+/// Ein echter Vertipper wie "Deutschlnad" gilt aber als falsch. Etwas
+/// anderes zu behaupten wäre ein Versprechen, das die App nicht einlöst.
+final String _kEingabeHinweis = t(
+    'Groß- und Kleinschreibung ist egal, Akzente kannst du weglassen und '
+    'Umlaute umschreiben — "Chisinau" gilt wie "Chișinău", "Suedafrika" wie '
+    '"Südafrika". Bindestriche und Punkte musst du nicht tippen. Gängige '
+    'Zweitnamen wie "USA" oder "Holland" zählen ebenfalls.');
 
 /// Zeitlimit in Sekunden für [modus] in Abschnitt 4 (Meister) — 0 bedeutet
 /// kein Timer. Nach Modus-Kategorie gestaffelt: schnelle Bild-/Multiple-

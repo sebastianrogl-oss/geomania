@@ -165,10 +165,20 @@ const Map<String, String> uebersetzungenOnboarding = {
       'Type the city into the field and tap "Check".',
 
   // ── Anleitung: Eingabe-Hinweis (alle drei Eingabe-Modi) ────────────────────
-  'Groß- und Kleinschreibung ist egal, und Umlaute darfst du umschreiben — "Suedafrika" gilt genauso wie "Südafrika". Gängige Zweitnamen wie "USA" oder "Holland" zählen ebenfalls.':
-      'Capitals do not matter, and you may spell out accented letters — '
-          '"Suedafrika" counts just as much as "Südafrika". Common alternative '
-          'names such as "USA" or "Holland" are accepted too.',
+  // Der Hinweis nannte nur das Umschreiben von Umlauten. Seit der Vergleich
+  // diakritische Zeichen auf ihren Grundbuchstaben zurückführt, darf ein
+  // Spieler sie einfach WEGLASSEN — und genau das ist der Fall, der ihn
+  // betrifft: "ș" und "ă" hat er nicht auf der Tastatur. Stand das nicht da,
+  // hat er die Toleranz, die es gibt, nicht gekannt.
+  //
+  // "Capitals do not matter" ist dabei gleich mitgegangen: In einem
+  // Hauptstadt-Quiz liest sich das als "Hauptstädte sind egal".
+  'Groß- und Kleinschreibung ist egal, Akzente kannst du weglassen und Umlaute umschreiben — "Chisinau" gilt wie "Chișinău", "Suedafrika" wie "Südafrika". Bindestriche und Punkte musst du nicht tippen. Gängige Zweitnamen wie "USA" oder "Holland" zählen ebenfalls.':
+      'Capitalisation does not matter, you can leave accents off, and you may '
+          'spell out umlauts — "Chisinau" counts like "Chișinău", "Suedafrika" '
+          'like "Südafrika". You do not need to type hyphens or full stops. '
+          'Common alternative names such as "USA" or "Holland" are accepted '
+          'too.',
 
   // ── Anleitung: Währungen ───────────────────────────────────────────────────
   'Du siehst ein Land und vier Währungen.':

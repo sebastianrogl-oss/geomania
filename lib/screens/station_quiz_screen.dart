@@ -15,6 +15,7 @@ import '../services/locale_service.dart';
 import '../services/ad_service.dart';
 import '../services/abzeichen_service.dart';
 import '../services/benachrichtigungs_service.dart';
+import '../services/eingabe_vergleich.dart';
 import '../services/fortschritt_service.dart';
 import '../services/gelernte_fakten_service.dart';
 import '../services/onboarding_service.dart';
@@ -645,12 +646,17 @@ class _StationQuizScreenState extends State<StationQuizScreen> {
     // einer festen 2600ms-Verzögerung.
   }
 
-  bool _eingabeIstRichtig(String eingabe, String richtigeAntwort, String iso2) {
-    final norm = normalisiereEingabe(eingabe);
-    if (norm == normalisiereEingabe(richtigeAntwort)) return true;
-    final aliase = laenderAliase[iso2] ?? const [];
-    return aliase.any((a) => normalisiereEingabe(a) == norm);
-  }
+  /// Der Vergleich liegt in [eingabeStimmt] — die Begründung im Einzelnen
+  /// steht dort. Kurz: Beide Seiten werden in zwei Fassungen gebracht
+  /// (Grundbuchstabe und deutsche Umschrift), und es genügt, wenn sich die
+  /// Mengen überschneiden. Dadurch gelten "Brussel", "Bruessel" und
+  /// "Brüssel" gleichermaßen, und "Chisinau" trifft "Chișinău".
+  ///
+  /// Der Datensatz bleibt davon unberührt: Angezeigt wird immer
+  /// [Frage.richtigeAntwort] in korrekter Schreibweise.
+  bool _eingabeIstRichtig(String eingabe, String richtigeAntwort, String iso2) =>
+      eingabeStimmt(eingabe, richtigeAntwort,
+          aliase: laenderAliase[iso2] ?? const []);
 
   void _eingabeBestaetigen() {
     if (_eingabeBestaetigt || _session == null) return;
@@ -1688,28 +1694,6 @@ class _TimerBarState extends State<_TimerBar>
 }
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
-
-const _diakritikaErsatz = {
-  'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss',
-  'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a',
-  'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
-  'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
-  'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o',
-  'ú': 'u', 'ù': 'u', 'û': 'u',
-  'ñ': 'n', 'ç': 'c',
-};
-
-/// Normalisiert Nutzer-Eingaben für die Eingabe-Modi: klein geschrieben,
-/// Umlaute/Akzente auf ASCII abgebildet, Bindestriche/Apostrophe und
-/// Mehrfach-Leerzeichen vereinheitlicht — toleriert also z.B. "Suedafrika"
-/// für "Südafrika" oder "Cote d Ivoire" für "Côte d'Ivoire".
-String normalisiereEingabe(String s) {
-  var t = s.trim().toLowerCase();
-  _diakritikaErsatz.forEach((von, nach) => t = t.replaceAll(von, nach));
-  t = t.replaceAll(RegExp(r"[-'’]"), ' ');
-  t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return t;
-}
 
 Country? _countryByIso2(String iso2) {
   if (iso2.isEmpty) return null;

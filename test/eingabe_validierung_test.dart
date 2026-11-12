@@ -1,6 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geomania/data/countries.dart';
 import 'package:geomania/data/laender_aliase.dart';
-import 'package:geomania/screens/station_quiz_screen.dart';
+import 'package:geomania/services/eingabe_vergleich.dart';
+
+// normalisiereEingabe lag bis zuletzt in station_quiz_screen.dart. Sie ist
+// nach lib/services/eingabe_vergleich.dart gewandert, als der Vergleich
+// tabellengetrieben wurde — die Begründung steht dort. Die Sonderzeichen
+// selbst prüft test/eingabe_sonderzeichen_test.dart.
 
 void main() {
   test('normalisiereEingabe ist case-insensitive', () {
@@ -8,15 +14,20 @@ void main() {
     expect(normalisiereEingabe('DEUTSCHLAND'), normalisiereEingabe('deutschland'));
   });
 
-  test('normalisiereEingabe toleriert Umlaute/Akzente', () {
-    expect(normalisiereEingabe('Suedafrika'), normalisiereEingabe('Südafrika'));
-    expect(normalisiereEingabe('Cote d Ivoire'), normalisiereEingabe("Côte d'Ivoire"));
-    expect(normalisiereEingabe('Perou'), normalisiereEingabe('Pérou'));
+  test('Umlaute/Akzente werden toleriert — in beiden Tippweisen', () {
+    // normalisiereEingabe liefert EINE Fassung (Grundbuchstabe); für den
+    // Vergleich zählt die Menge aus beiden, siehe eingabeStimmt. "Suedafrika"
+    // und "Sudafrika" müssen deshalb beide gehen — die Vorgängerfassung
+    // bildete ü fest auf "ue" ab und lehnte "Sudafrika" ab.
+    expect(eingabeStimmt('Suedafrika', 'Südafrika'), isTrue);
+    expect(eingabeStimmt('Sudafrika', 'Südafrika'), isTrue);
+    expect(eingabeStimmt('Cote d Ivoire', "Côte d'Ivoire"), isTrue);
+    expect(eingabeStimmt('Perou', 'Pérou'), isTrue);
   });
 
-  test('normalisiereEingabe toleriert überflüssige Leerzeichen', () {
+  test('überflüssige Leerzeichen sind gleichgültig', () {
     expect(normalisiereEingabe('  Deutschland  '), normalisiereEingabe('Deutschland'));
-    expect(normalisiereEingabe('Neu   Seeland'), normalisiereEingabe('Neu Seeland'));
+    expect(eingabeStimmt('Neu   Seeland', 'Neuseeland'), isTrue);
   });
 
   test('laenderAliase: gängige alternative Schreibweisen sind hinterlegt', () {
@@ -25,12 +36,27 @@ void main() {
     expect(laenderAliase['CZ'], contains('tschechei'));
   });
 
-  test('laenderAliase-Werte sind bereits normalisiert (kein Match-Mismatch)', () {
+  // Hier stand: "laenderAliase-Werte sind bereits normalisiert" — geprüft
+  // über normalisiereEingabe(alias) == alias.
+  //
+  // Diese Zusage ist mit dem neuen Vergleich GEGENSTANDSLOS, und zwar zu
+  // Recht: Die Aliase gehen durch dieselbe Normalisierung wie die Antwort,
+  // sie müssen also nicht mehr vornormalisiert im Datensatz stehen. Elf der
+  // dreiunddreissig stehen mehrwortig da ("demokratische republik kongo") und
+  // würden die alte Prüfung jetzt reissen, obwohl sie tadellos funktionieren.
+  //
+  // An ihre Stelle tritt die Prüfung, auf die es ankommt: dass jeder Alias
+  // seine Antwort wirklich trifft. Das ist stärker — die alte Fassung hätte
+  // einen Alias durchgelassen, der zwar normalisiert aussieht, aber zu keinem
+  // Land passt.
+  test('jeder Alias trifft die Antwort seines Landes', () {
     for (final entry in laenderAliase.entries) {
+      final co = countries.where((c) => c.iso2 == entry.key).firstOrNull;
+      expect(co, isNotNull,
+          reason: '${entry.key}: Alias-Eintrag ohne Land im Datensatz');
       for (final alias in entry.value) {
-        expect(normalisiereEingabe(alias), alias,
-            reason: '${entry.key}: Alias "$alias" ist nicht in normalisierter Form '
-                '(sollte bereits klein/ohne Umlaute geschrieben sein)');
+        expect(eingabeStimmt(alias, co!.nameDe, aliase: entry.value), isTrue,
+            reason: '${entry.key}: Alias "$alias" trifft "${co.nameDe}" nicht');
       }
     }
   });

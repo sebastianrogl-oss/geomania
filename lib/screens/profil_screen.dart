@@ -159,7 +159,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return v == null ? '—' : '$v';
   }
 
-  void _openProfilbildDialog() {
+  /// Öffnet das Profilbild-Sheet. [startSeite] 1 springt direkt auf die
+  /// zweite Seite des PageView, die Münzmappe — dieselbe Seite, die man sonst
+  /// durch Wischen nach links erreicht. Kein eigener Screen, kein Nachbau.
+  void _openProfilbildDialog({int startSeite = 0}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -167,6 +170,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       builder: (_) => _ProfilbildDialog(
         aktuellesProfilbild: _profilbild,
         freigeschalteteAbzeichen: _freigeschalteteAbzeichen,
+        startSeite: startSeite,
         onGewaehlt: (pfad) => setState(() => _profilbild = pfad),
       ),
     );
@@ -312,6 +316,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
               stationen: _totalSeen,
               abzeichen: _freigeschalteteAbzeichen.length,
               onStreakTipp: _zeigeStreakErklaerung,
+              onAbzeichenTipp: () {
+                knopfRueckmeldung();
+                _openProfilbildDialog(startSeite: 1);
+              },
             ),
             const SizedBox(height: 24),
 
@@ -457,10 +465,14 @@ class _ProfilbildDialog extends StatefulWidget {
   final Set<String> freigeschalteteAbzeichen;
   final ValueChanged<String> onGewaehlt;
 
+  /// 0 = Profilbilder, 1 = Münzmappe (über die Abzeichen-Kachel).
+  final int startSeite;
+
   const _ProfilbildDialog({
     required this.aktuellesProfilbild,
     required this.freigeschalteteAbzeichen,
     required this.onGewaehlt,
+    this.startSeite = 0,
   });
 
   @override
@@ -486,9 +498,14 @@ class _ProfilbildDialogState extends State<_ProfilbildDialog> {
   @override
   void initState() {
     super.initState();
-    _pageController = PageController();
+    _seite = widget.startSeite;
+    _pageController = PageController(initialPage: widget.startSeite);
     _gewaehlt = widget.aktuellesProfilbild;
-    _pruefeSwipeHinweis();
+    // Der Wisch-Hinweis zeigt den Weg ZUR Münzmappe. Wer über die Kachel
+    // schon dort landet, braucht ihn nicht — und er soll dabei auch nicht als
+    // "gezeigt" verbucht werden, sonst fehlt er beim ersten Öffnen übers
+    // Profilbild, wo er tatsächlich hilft.
+    if (widget.startSeite == 0) _pruefeSwipeHinweis();
     _ladeFreigeschaltet();
     _ladeSterne();
   }

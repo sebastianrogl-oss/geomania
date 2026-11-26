@@ -27,6 +27,7 @@ void main() {
     int stationen = 42,
     int abzeichen = 7,
     VoidCallback? onStreakTipp,
+    VoidCallback? onAbzeichenTipp,
     Size groesse = const Size(412, 915),
     double skala = 1.0,
   }) async {
@@ -51,6 +52,7 @@ void main() {
                   stationen: stationen,
                   abzeichen: abzeichen,
                   onStreakTipp: onStreakTipp,
+                  onAbzeichenTipp: onAbzeichenTipp,
                 ),
               ),
             ),
@@ -152,6 +154,42 @@ void main() {
       await baue(tester);
       await tester.tap(find.text('Streak'));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Der Tipp auf die Abzeichen-Kachel', () {
+    testWidgets('öffnet die Münzmappe, auf der ganzen Kachel', (tester) async {
+      var getippt = 0;
+      await baue(tester, onAbzeichenTipp: () => getippt++);
+      await tester.tap(find.text('Abzeichen'));
+      final kachel = find
+          .ancestor(of: find.text('Abzeichen'), matching: find.byType(Container))
+          .first;
+      await tester.tapAt(tester.getCenter(kachel));
+      expect(getippt, 2);
+    });
+
+    testWidgets('jede Kachel löst nur ihren eigenen Rückruf aus',
+        (tester) async {
+      // Beide Rückrufe gesetzt, wie im Profil: Streak öffnet nur die
+      // Erklärung, Abzeichen nur die Münzmappe, Stationen gar nichts.
+      var streak = 0, abzeichen = 0;
+      await baue(tester,
+          onStreakTipp: () => streak++, onAbzeichenTipp: () => abzeichen++);
+      await tester.tap(find.text('Stationen'));
+      expect((streak, abzeichen), (0, 0));
+      await tester.tap(find.text('Streak'));
+      expect((streak, abzeichen), (1, 0));
+      await tester.tap(find.text('Abzeichen'));
+      expect((streak, abzeichen), (1, 1));
+    });
+
+    testWidgets('die Stationen-Kachel hat keinen Tipp-Empfänger',
+        (tester) async {
+      await baue(tester, onStreakTipp: () {}, onAbzeichenTipp: () {});
+      final detektoren = find.ancestor(
+          of: find.text('Stationen'), matching: find.byType(GestureDetector));
+      expect(detektoren, findsNothing);
     });
   });
 

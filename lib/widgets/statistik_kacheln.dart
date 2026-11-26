@@ -190,10 +190,16 @@ class StatistikKacheln extends StatelessWidget {
 
   /// Ein Tipp auf die Streak-Kachel. Ohne Angabe ist sie nicht antippbar.
   ///
-  /// Nur diese eine Kachel: Zur Serie gibt es etwas zu erklären — wie sie
-  /// entsteht, was sie reissen lässt, und das persönliche Ziel. Stationen und
-  /// Abzeichen erklären sich mit ihrer Zahl bereits selbst.
+  /// Zur Serie gibt es etwas zu erklären — wie sie entsteht, was sie reissen
+  /// lässt, und das persönliche Ziel.
   final VoidCallback? onStreakTipp;
+
+  /// Ein Tipp auf die Abzeichen-Kachel. Ohne Angabe ist sie nicht antippbar.
+  ///
+  /// Hier gibt es nichts zu erklären, aber etwas anzusehen: die Münzmappe.
+  /// Die Kachel ist eine Abkürzung dorthin. Die Stationen-Kachel bleibt reine
+  /// Anzeige.
+  final VoidCallback? onAbzeichenTipp;
 
   const StatistikKacheln({
     super.key,
@@ -201,6 +207,7 @@ class StatistikKacheln extends StatelessWidget {
     required this.stationen,
     required this.abzeichen,
     this.onStreakTipp,
+    this.onAbzeichenTipp,
   });
 
   @override
@@ -247,6 +254,7 @@ class StatistikKacheln extends StatelessWidget {
           child: _Kachel(
             labelSkala: labelSkala,
             label: t('Abzeichen'),
+            onTap: onAbzeichenTipp,
             grafik: (grundmass, zahl) {
               final muenze = grundmass * _kMuenzFaktor;
               return MuenzGrundlage(

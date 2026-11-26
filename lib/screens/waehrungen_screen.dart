@@ -350,7 +350,7 @@ class _WaehrungenScreenState extends State<WaehrungenScreen> {
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700)),
                         ),
-                        if (trailing != null) trailing,
+                        ?trailing,
                       ],
                     ),
                   ),

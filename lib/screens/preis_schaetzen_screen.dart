@@ -20,6 +20,8 @@ import '../widgets/ergebnis_karten.dart';
 import '../widgets/flaggen_widget.dart' show zeigeFlagge;
 import '../widgets/rangliste_ergebnis_karte.dart';
 import '../widgets/schaetz_balken.dart';
+import '../widgets/app_knopf.dart';
+import '../widgets/schaetz_ergebnis.dart';
 import '../widgets/spiel_erklaerung.dart';
 import '../theme/app_theme.dart';
 
@@ -123,7 +125,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
   bool _fertig = false;
   int _gesamt = 0;
   int _letztePts = 0;
-  double _abweichung = 0;
   int? _rekord;
   bool _neuerRekord = false;
 
@@ -132,8 +133,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
   // entscheidet weiter über die Abzeichen.
   final List<_SchaetzErgebnis> _alleErgebnisse = [];
 
-  late final AnimationController _ptsCtrl;
-  late Animation<double> _ptsAnim;
 
   /// Fährt die Markierung nach dem Bestätigen auf den echten Wert — siehe
   /// [_fahreZurAntwort].
@@ -151,14 +150,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
       TagesSeedService.seedFuer(_kId) + 999,
     ).nextInt(rankingCategories.length);
     _heutigeKat = rankingCategories[katIdx];
-    _ptsCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-    _ptsAnim = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(CurvedAnimation(parent: _ptsCtrl, curve: Curves.elasticOut));
     _fahrt = AnimationController(vsync: this, duration: kFahrtDauer);
     if (widget.nurAnsicht) {
       _ladeHeutigesErgebnis();
@@ -169,7 +160,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
 
   @override
   void dispose() {
-    _ptsCtrl.dispose();
     _fahrt.dispose();
     super.dispose();
   }
@@ -221,7 +211,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
       _beantwortet = false;
       _rastung.ruecksetzen();
       _letztePts = 0;
-      _abweichung = 0;
       _alleErgebnisse
         ..clear()
         ..addAll(ergebnisse);
@@ -274,7 +263,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
       _beantwortet = false;
       _rastung.ruecksetzen();
       _letztePts = 0;
-      _abweichung = 0;
       _neuerRekord = false;
       _alleErgebnisse.clear();
     });
@@ -333,11 +321,9 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
         ? 0.0
         : sk.abstand(_sliderVal, real).clamp(0.0, 100.0);
     final pts = rundungsGleichstand ? _kMaxPtsProFrage : _punkteFuer(dev);
-    _ptsCtrl.forward(from: 0);
     _fahreZurAntwort(sk.positionVon(_sliderVal), sk.positionVon(real));
     setState(() {
       _beantwortet = true;
-      _abweichung = dev;
       _letztePts = pts;
       _gesamt += pts;
       _alleErgebnisse.add(
@@ -435,7 +421,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
       _beantwortet = false;
       _rastung.ruecksetzen();
       _letztePts = 0;
-      _abweichung = 0;
     });
     _zwischenstandSpeichern();
   }
@@ -473,283 +458,6 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
     return const Color(0xFFE53935);
   }
 
-  // Ganzzahlige Rundung würde bei sehr kleinen Werten (z.B. Tourismus-
-  // einnahmen/Militärausgaben winziger Länder) fälschlich "0" anzeigen,
-  // obwohl der Wert ungleich null ist — dann fest auf 2 Nachkommastellen
-  // ausweichen, sonst ganzzahlig runden wie gewohnt.
-  String _fmtGerundetOderZweiDezimal(double v, String einheit) {
-    final en = LocaleService.istEnglisch;
-    if (v == 0) return '0 $einheit';
-    if (v.round() == 0) {
-      final s = v.toStringAsFixed(2);
-      return '${en ? s : s.replaceAll('.', ',')} $einheit';
-    }
-    return '${v.round()} $einheit';
-  }
-
-  // Geldbeträge in Milliarden USD — Deutsch bleibt "X Mrd. USD", Englisch
-  // wird als "$X billion" ausgeschrieben (Dollarzeichen vorangestellt statt
-  // nachgestelltem "USD", wie in natürlichem Englisch üblich).
-  String _fmtGeldMrd(double milliardenWert) {
-    final zahl = _fmtGerundetOderZweiDezimal(milliardenWert, '').trim();
-    return LocaleService.istEnglisch ? '\$$zahl billion' : '$zahl Mrd. USD';
-  }
-
-  // Englisches Ordinal-Suffix (1st, 2nd, 3rd, 4th, 11th, 21st, ...) — die
-  // 11./12./13. sind Sonderfälle (immer "th"), sonst entscheidet die letzte
-  // Ziffer.
-  String _ordinalSuffixEn(int n) {
-    if (n % 100 >= 11 && n % 100 <= 13) return 'th';
-    switch (n % 10) {
-      case 1:
-        return 'st';
-      case 2:
-        return 'nd';
-      case 3:
-        return 'rd';
-      default:
-        return 'th';
-    }
-  }
-
-  // Lokalisierte Ordnungszahl für Ranglisten-Platzierungen in Fließtext
-  // ("5.-größte" / "5th largest").
-  String _rangOrdinal(int rank) {
-    if (LocaleService.istEnglisch) return '$rank${_ordinalSuffixEn(rank)}';
-    return '$rank.';
-  }
-
-  String _fakt(_Frage q, double realVal) {
-    final pool =
-        countryRankings.where((c) => (q.kat.getValue(c) ?? -1) > 0).toList()
-          ..sort((a, b) {
-            final av = q.kat.getValue(a)!;
-            final bv = q.kat.getValue(b)!;
-            return bv.compareTo(av);
-          });
-    final rank = pool.indexWhere((c) => c.iso2 == q.land.iso2) + 1;
-    final name = q.land.name;
-    final rankStr = '$rank';
-    switch (q.kat.id) {
-      case 'gdpPerCapita':
-        return rank <= 3
-            ? t(
-                '{name} gehört zu den reichsten Ländern der Welt (Platz {rank}).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t('{name} liegt auf Platz {rank} beim BIP pro Kopf.', {
-                'name': name,
-                'rank': rankStr,
-              });
-      case 'population':
-        return rank == 1
-            ? t('{name} ist das bevölkerungsreichste Land der Welt.', {
-                'name': name,
-              })
-            : t(
-                '{name} ist das {rankOrd}-bevölkerungsreichste Land der Welt.',
-                {'name': name, 'rankOrd': _rangOrdinal(rank)},
-              );
-      case 'density':
-        return rank == 1
-            ? t('{name} ist das am dichtesten bevölkerte Land der Welt.', {
-                'name': name,
-              })
-            : t(
-                'In {name} leben {val} Menschen pro km² (Platz {rank}).',
-                {
-                  'name': name,
-                  'val': realVal < 10
-                      ? realVal.toStringAsFixed(1)
-                      : '${realVal.round()}',
-                  'rank': rankStr,
-                },
-              );
-      case 'area':
-        return rank == 1
-            ? t('{name} ist das größte Land der Welt nach Fläche.', {
-                'name': name,
-              })
-            : t('{name} ist das {rankOrd}-größte Land der Welt.', {
-                'name': name,
-                'rankOrd': _rangOrdinal(rank),
-              });
-      case 'lifeExpectancy':
-        return rank <= 5
-            ? t(
-                'Die Lebenserwartung in {name} gehört zu den höchsten weltweit.',
-                {'name': name},
-              )
-            : t('In {name} leben die Menschen im Schnitt {val} Jahre.', {
-                'name': name,
-                'val': realVal.toStringAsFixed(1),
-              });
-      case 'minimumWage':
-        return rank <= 3
-            ? t(
-                '{name} hat einen der höchsten Mindestlöhne der Welt (Platz {rank}).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t(
-                'In {name} liegt der Mindestlohn bei {val} USD im Monat (Platz {rank}).',
-                {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
-              );
-      case 'coastline':
-        return rank == 1
-            ? t('{name} hat die längste Küstenlinie der Welt.', {'name': name})
-            : t('{name} hat eine Küstenlinie von {val} km (Platz {rank}).', {
-                'name': name,
-                'val': '${realVal.round()}',
-                'rank': rankStr,
-              });
-      case 'gdpTotal':
-        return rank <= 3
-            ? t(
-                '{name} gehört zu den größten Volkswirtschaften der Welt (Platz {rank}).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t('{name} erwirtschaftet ein BIP von {val} (Platz {rank}).', {
-                'name': name,
-                'val': _fmtGeldMrd(realVal / 1e9),
-                'rank': rankStr,
-              });
-      case 'internet':
-        return rank <= 5
-            ? t(
-                '{name} gehört zu den schnellsten Ländern beim Internet (Platz {rank}).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t(
-                '{name} hat eine Download-Geschwindigkeit von {val} Mbps (Platz {rank}).',
-                {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
-              );
-      // Platz 1 ist hier das KORRUPTESTE Land, nicht das sauberste: der
-      // Datensatz ist umgedreht (siehe korruptionsIndex in laender_daten.dart)
-      // und [pool] oben sortiert absteigend. Der alte Text ("eines der am
-      // wenigsten korrupten Länder") hätte danach genau das Gegenteil behauptet.
-      case 'corruption':
-        return rank <= 5
-            ? t(
-                '{name} gehört zu den korruptesten Ländern der Welt (Platz {rank}).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t(
-                '{name} erreicht {val} von 100 Punkten beim Korruptionsniveau — 100 wäre maximal korrupt (Platz {rank}).',
-                {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
-              );
-      case 'press_freedom':
-        return rank <= 5
-            ? t(
-                '{name} gehört zu den pressefreiesten Ländern der Welt (Platz {rank}).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t(
-                '{name} erreicht {val} von 100 Punkten beim Pressefreiheitsindex (Platz {rank}).',
-                {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
-              );
-      case 'happiness':
-        return rank == 1
-            ? t('{name} ist das glücklichste Land der Welt.', {'name': name})
-            : t(
-                '{name} liegt auf Platz {rank} im World Happiness Report (Score: {val}).',
-                {
-                  'name': name,
-                  'rank': rankStr,
-                  'val': realVal.toStringAsFixed(2),
-                },
-              );
-      case 'tourism':
-        return rank <= 3
-            ? t(
-                '{name} gehört zu den top Reisezielen weltweit (Platz {rank} nach Einnahmen).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t('{name} erwirtschaftet {val} durch Tourismus (Platz {rank}).', {
-                'name': name,
-                'val': _fmtGeldMrd(realVal),
-                'rank': rankStr,
-              });
-      case 'military':
-        return rank == 1
-            ? t('{name} hat das größte Militärbudget der Welt.', {'name': name})
-            : t('{name} gibt {val} für das Militär aus (Platz {rank}).', {
-                'name': name,
-                'val': _fmtGeldMrd(realVal),
-                'rank': rankStr,
-              });
-      case 'birth_rate':
-        return rank == 1
-            ? t('{name} hat die höchste Geburtenrate weltweit.', {'name': name})
-            : t(
-                'In {name} kommen im Schnitt {val} Kinder pro Frau zur Welt (Platz {rank}).',
-                {
-                  'name': name,
-                  'val': realVal.toStringAsFixed(1),
-                  'rank': rankStr,
-                },
-              );
-      case 'forest':
-        return rank <= 5
-            ? t(
-                '{name} gehört zu den waldreichsten Ländern der Welt (Platz {rank}).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t(
-                '{val} der Fläche von {name} sind von Wald bedeckt (Platz {rank}).',
-                {
-                  'val': _fmtGerundetOderZweiDezimal(realVal, '%'),
-                  'name': name,
-                  'rank': rankStr,
-                },
-              );
-      case 'alcohol':
-        return rank <= 3
-            ? t(
-                '{name} gehört zu den Ländern mit dem höchsten Alkoholkonsum der Welt (Platz {rank}).',
-                {'name': name, 'rank': rankStr},
-              )
-            : t(
-                'In {name} werden im Schnitt {val} Liter Alkohol pro Kopf getrunken (Platz {rank}).',
-                {
-                  'name': name,
-                  'val': realVal.toStringAsFixed(1),
-                  'rank': rankStr,
-                },
-              );
-      case 'olympics':
-        return rank == 1
-            ? t('{name} hat die meisten Olympia-Medaillen aller Zeiten.', {
-                'name': name,
-              })
-            : t(
-                '{name} hat {val} olympische Medaillen gewonnen (Platz {rank}).',
-                {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
-              );
-      case 'highest_point':
-        return rank == 1
-            ? t('{name} hat den höchsten Punkt der Welt.', {'name': name})
-            : t(
-                'Der höchste Punkt in {name} liegt auf {val} m (Platz {rank}).',
-                {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
-              );
-      case 'debt':
-        return rank == 1
-            ? t(
-                '{name} hat die höchsten Staatsschulden relativ zur Wirtschaftsleistung.',
-                {'name': name},
-              )
-            : t(
-                'Die Staatsschulden in {name} liegen bei {val} % des BIP (Platz {rank}).',
-                {'name': name, 'val': '${realVal.round()}', 'rank': rankStr},
-              );
-      default:
-        return t('{name} liegt auf Platz {rank} bei {kat}.', {
-          'name': name,
-          'rank': rankStr,
-          'kat': q.kat.label,
-        });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -875,33 +583,37 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
     final realVal = q.kat.getValue(q.land)!;
     final sk = _skala!;
 
-    // EINE LAGE für beide Zustände.
+    // EINE LAGE für beide Zustände — der Block ist vor und nach dem
+    // Bestätigen gleich hoch, weil die Auflösung ihren Platz vorher schon
+    // freihält. Nichts verschiebt sich beim Auflösen.
     //
-    // Der Block sitzt mittig im verbleibenden Platz, etwas über der
-    // geometrischen Mitte. Der Versatz nach oben entsteht dadurch, dass die
-    // ConstrainedBox eine um das Doppelte von [nachOben] kürzere Mindesthöhe
-    // bekommt: Die Spalte zentriert sich in einem kleineren Kasten, der oben
-    // am Sichtfeld beginnt.
+    // KNOPF UNTEN, wie in den anderen Modi. Dasselbe Muster wie bei Size It
+    // Up und im Lernpfad-Quiz: Die Spalte bekommt mindestens die Höhe des
+    // Fensters, Spacer verteilen den Rest — die Flagge rückt nach oben, Regler
+    // und Ergebnis in die Mitte, der Knopf an den Boden. Reicht die Höhe nicht
+    // (320 px, Schriftskala 1,5), wird gescrollt statt gequetscht.
     //
-    // KEINE Fallunterscheidung mehr nach [_beantwortet]. Sie stand hier,
-    // solange die Auflösung eine eigene, viel höhere Ansicht war. Seit sie auf
-    // dem Regler stattfindet und ihre Zeilen ihren Platz schon vorher
-    // freihalten, ist der Block in beiden Zuständen exakt gleich hoch — eine
-    // Umschaltung würde ihn nur ohne Not verschieben.
-    const rand = EdgeInsets.fromLTRB(20, 10, 20, 32);
-    const nachOben = 36.0;
+    // UNTEN ÜBER DEM SYSTEMRAND: Die SafeArea hält den Gestenbalken bzw. die
+    // Knopfleiste frei, das Padding darunter gibt dem Knopf und seinem 3D-
+    // Schatten noch Luft (siehe lib/theme/systemrand.dart).
+    final schirm = MediaQuery.sizeOf(context);
+    // Leitgröße der Kopfzeile: die Flaggenbreite, an der Schirmbreite
+    // bemessen. Vorher fest 80 × 54.
+    final flaggeB = (schirm.width * 0.34).clamp(96.0, 150.0);
+    final flaggeH = flaggeB * 2 / 3;
+    const rand = EdgeInsets.fromLTRB(20, 10, 20, 16);
     return SafeArea(
       child: LayoutBuilder(
         builder: (context, platz) => SingleChildScrollView(
           padding: rand,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: (platz.maxHeight - rand.vertical - 2 * nachOben)
-                  .clamp(0.0, double.infinity),
+              minHeight:
+                  (platz.maxHeight - rand.vertical).clamp(0.0, double.infinity),
             ),
+            child: IntrinsicHeight(
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Das Rekord-Banner stand hier und ist raus: Während der Runde
                 // hilft der eigene Bestwert nicht — er lenkt vom Schätzen ab
@@ -943,61 +655,77 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                // Mindestabstände neben den Spacern: Wird auf kleinen
+                // Schirmen gescrollt, fallen die Spacer auf null zusammen.
+                const SizedBox(height: 16),
+                const Spacer(flex: 2),
 
-                // ── Länder-Karte ─────────────────────────────────────────────
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5E9),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 22,
-                    horizontal: 20,
-                  ),
-                  child: Column(
+                // ── Land ─────────────────────────────────────────────────────
+                //
+                // OHNE hellgrüne Karte dahinter: Der App-Hintergrund läuft
+                // durch. Das Grün ist dem Spieler vorbehalten (Griff, Knopf);
+                // eine grün getönte Fläche um die Frage verwässerte das.
+                Column(
                     children: [
                       zeigeFlagge(
                         q.land.iso2,
-                        width: 80,
-                        height: 54,
-                        borderRadius: 6,
+                        width: flaggeB,
+                        height: flaggeH,
+                        borderRadius: 8,
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 14),
                       Text(
                         q.land.name,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Color(0xFF1A1A1A),
-                          fontSize: 22,
+                          fontSize: 24,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
+                      // KATEGORIE-CHIP: Emoji und Name, weiß mit Tintenrand —
+                      // flach, ohne Schatten. Vorher eine grüne Pille mit
+                      // weißer Schrift; das Grün ist jetzt dem Spieler
+                      // vorbehalten (Griff, Knopf), der Chip benennt nur.
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
+                          horizontal: 12,
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4A9E4A),
-                          borderRadius: BorderRadius.circular(20),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(50),
+                          border: Border.all(
+                              color: const Color(0xFF1A1A1A), width: 1.5),
                         ),
-                        child: Text(
-                          q.kat.label,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.3,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(q.kat.emoji,
+                                style: const TextStyle(fontSize: 14)),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                q.kat.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF1A1A1A),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
                 ),
+                // Dieser Spacer schiebt Schätzwert und Regler ein Stück unter
+                // die Flagge, in die Mitte des Schirms.
                 const SizedBox(height: 24),
+                const Spacer(flex: 2),
 
                 // ── Regler und Auflösung ─────────────────────────────────────
                 //
@@ -1095,135 +823,35 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
                   // echten, und auf 320 px bei Schriftskala 1.5 brach die
                   // Abweichungszeile beim Auflösen auf zwei Zeilen um. Der
                   // Knopf sprang dadurch um 26 px nach unten.
-                  child: Column(
-                    // Gestreckt, damit die FittedBoxen die volle Breite
-                    // bekommen und ihren Text darin mittig setzen — die
-                    // äussere Spalte richtet links aus.
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          t('Richtiger Wert: {v}', {'v': sk.format(realVal)}),
-                          maxLines: 1,
-                          style: const TextStyle(
-                            color: Color(0xFF4A9E4A),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      // Die Punktzahl bekommt den einzigen Effekt der Seite:
-                      // einen kurzen Sprung. ScaleTransition zeichnet nur
-                      // anders, es verändert den Platzbedarf nicht — die Zeile
-                      // darunter bleibt also stehen.
-                      ScaleTransition(
-                        scale: _ptsAnim,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            t('+{n} Punkte', {'n': '$_letztePts'}),
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: _farbe(_letztePts),
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          t('Abweichung: {n} % der Skala', {
-                            'n': LocaleService.istEnglisch
-                                ? _abweichung.toStringAsFixed(1)
-                                : _abweichung
-                                    .toStringAsFixed(1)
-                                    .replaceAll('.', ','),
-                          }),
-                          maxLines: 1,
-                          style: const TextStyle(
-                            color: Color(0xFF888888),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
+                  // Dieselbe Auflösung wie bei Size It Up
+                  // (widgets/schaetz_ergebnis.dart): nur die Punkte und der
+                  // richtige Wert. Die Abweichung in Prozent der Skala und der
+                  // Fakt-Satz darunter sind raus — das Ergebnis soll knapp
+                  // sein. Wie weit der Tipp daneben lag, zeigt der Balken.
+                  child: SchaetzErgebnis(
+                    punkte: _letztePts,
+                    richtig: sk.format(realVal),
+                    deinTipp: sk.format(_sliderVal),
                   ),
                 ),
-                const SizedBox(height: 12),
 
-                // Der Fakt zur Frage. Auch er hält seinen Platz vorher schon
-                // frei — sein Text steht ja fest, sobald die Frage steht.
-                Visibility(
-                  visible: _beantwortet,
-                  maintainSize: true,
-                  maintainAnimation: true,
-                  maintainState: true,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAEAE5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          size: 16,
-                          color: Color(0xFF888888),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _fakt(q, realVal),
-                            style: const TextStyle(
-                              color: Color(0xFF555555),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              height: 1.3,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
+                const Spacer(flex: 3),
+                const SizedBox(height: 16),
 
                 // Derselbe Knopf für beide Zustände, an derselben Stelle —
                 // nur die Beschriftung und das Ziel wechseln.
-                GestureDetector(
+                // Der 3D-Knopf der App (widgets/app_knopf.dart) — derselbe wie
+                // "Fertig" am Ende der Runde.
+                AppKnopf(
                   onTap: _beantwortet ? _weiter : _bestaetigen,
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF4A9E4A),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      !_beantwortet
-                          ? t('Bestätigen')
-                          : _idx + 1 >= _fragen.length
-                              ? t('Ergebnis anzeigen')
-                              : t('Weiter →'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  text: !_beantwortet
+                      ? t('Bestätigen')
+                      : _idx + 1 >= _fragen.length
+                          ? t('Ergebnis anzeigen')
+                          : t('Weiter →'),
                 ),
               ],
+            ),
             ),
           ),
         ),

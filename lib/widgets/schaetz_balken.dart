@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 // ── Der Schätz-Balken ────────────────────────────────────────────────────────
@@ -20,38 +22,65 @@ import 'package:flutter/material.dart';
 //
 // Maße: Leitgröße ist die Höhe der Griffscheibe; Spurhöhe, Skalenstriche und
 // Abstände sind Anteile davon.
+//
+// ══ FARBEN: GRÜN IST DER SPIELER, TINTE IST DIE WAHRHEIT ══════════════════
+//
+// Vorher sprach die Auflösung in fünf Farben zugleich: grüner Griff, der
+// orange wurde, eine rote Strecke, ein grüner Pflock — und darunter eine
+// Punktzahl, die je nach Ergebnis zwischen fünf weiteren Tönen wechselte.
+// Jetzt gibt es genau zwei Rollen:
+//  - GRÜN (Akzentgrün der App) ist, was der Spieler eingestellt hat. Der
+//    Griff BLEIBT nach dem Bestätigen stehen, wo er war — er ist der Tipp.
+//  - TINTE (das Schwarz der App) ist die Wahrheit: eine schmale Marke, die
+//    aus dem Griff heraus zum richtigen Wert fährt. Die Strecke dazwischen
+//    liegt als Tinte mit wenig Deckkraft auf der Spur.
+// Bei Size It Up passt das zum Bild darüber: Dort steht der Tipp ebenfalls
+// grün, die Wahrheit kommt grau-dunkel dazu.
+//
+// Die Skala ist zurückgenommen: nur noch die betonten Striche, kurz und hell.
+// Die Fahrt federt nicht mehr nach, sie läuft weich aus.
 
 /// Leitgröße: Durchmesser des Griffs. Zugleich die Mindest-Tippfläche in der
 /// Höhe — gezogen wird ohnehin auf der ganzen Balkenbreite.
 const double kGriffGroesse = 30.0;
 
 /// Höhe der Spur, auf der der Griff läuft.
-const double kSpurHoehe = kGriffGroesse * 0.33;
+const double kSpurHoehe = kGriffGroesse * 0.27;
 
 /// Gesamthöhe des Balkenbereichs: Griff plus Platz für die Skalenstriche
 /// darunter.
 const double kBalkenHoehe = kGriffGroesse * 1.6;
 
-/// Länge der Skalenstriche, kurz und lang.
-const double kStrichKurz = kGriffGroesse * 0.17;
-const double kStrichLang = kGriffGroesse * 0.32;
+/// Länge der Skalenstriche. Nur die betonten werden gezeichnet — die
+/// kurzen Zwischenstriche machten aus der Spur ein Lineal und zogen mehr
+/// Blick auf sich als der Griff.
+const double kStrichLang = kGriffGroesse * 0.2;
 
 const double kGriffRand = 2.5;
 
+/// Wahrheits-Marke: schmaler senkrechter Balken.
+const double kWahrheitBreite = kGriffGroesse * 0.2;
+const double kWahrheitHoehe = kGriffGroesse * 0.95;
+
 const Color kBalkenRahmen = Color(0xFF1A1A1A);
-const Color kBalkenSpur = Color(0xFFDDDCD5);
-const Color kBalkenStrich = Color(0xFFBFBEB6);
+const Color kBalkenSpur = Color(0xFFE2E1DA);
+const Color kBalkenStrich = Color(0xFFCFCEC6);
+
+/// Der Spieler: Akzentgrün.
 const Color kBalkenGewaehlt = Color(0xFF4A9E4A);
-const Color kBalkenEcht = Color(0xFFF9A825);
 
-const Color kBalkenAbstand = Color(0xFFD94040);
+/// Die Wahrheit: Tinte.
+const Color kBalkenEcht = Color(0xFF1A1A1A);
 
-/// Dauer der Auflösungs-Fahrt. Gemeinsam für beide Verwendungen, damit sich
+/// Die Strecke zwischen Tipp und Wahrheit: Tinte mit wenig Deckkraft.
+const Color kBalkenAbstand = Color(0x381A1A1A);
+
+/// Dauer der Auflösungs-Fahrt. Gemeinsam für alle Verwendungen, damit sich
 /// der Moment in der ganzen App gleich anfühlt.
-const Duration kFahrtDauer = Duration(milliseconds: 900);
+const Duration kFahrtDauer = Duration(milliseconds: 700);
 
-/// Kurve der Auflösungs-Fahrt: schwingt am Ziel kurz über und federt zurück.
-const Curve kFahrtKurve = Curves.easeOutBack;
+/// Kurve der Auflösungs-Fahrt: weich auslaufend, ohne Nachfedern.
+const Curve kFahrtKurve = Curves.easeOutCubic;
 
 /// Eine Marke auf der Skala.
 ///
@@ -211,69 +240,73 @@ class _BalkenMaler extends CustomPainter {
       Paint()..color = kBalkenSpur,
     );
 
-    // ── Skala ───────────────────────────────────────────────────────────
+    // ── Skala: nur die betonten Striche ──────────────────────────────────
     final strich = Paint()
       ..color = kBalkenStrich
-      ..strokeWidth = 1
+      ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
     for (final m in marken) {
+      if (!m.lang) continue;
       final x = zuX(m.anteil);
-      final laenge = m.lang ? kStrichLang : kStrichKurz;
       canvas.drawLine(
-        Offset(x, mitteY + kSpurHoehe / 2 + 3),
-        Offset(x, mitteY + kSpurHoehe / 2 + 3 + laenge),
+        Offset(x, mitteY + kGriffGroesse / 2 + 4),
+        Offset(x, mitteY + kGriffGroesse / 2 + 4 + kStrichLang),
         strich,
       );
     }
 
-    // ── Strecke zwischen Tipp und Wahrheit ──────────────────────────────
-    if (geraten != null && echt != null) {
-      final a = zuX(geraten!);
-      final b = zuX(echt!);
-      final von = a < b ? a : b;
-      final bis = a < b ? b : a;
+    final aufgeloest = geraten != null && echt != null;
+    // Der Griff ist der Spieler: Vor dem Bestätigen folgt er dem Finger,
+    // danach bleibt er auf dem Tipp stehen. Gefahren wird nur noch die
+    // Wahrheits-Marke ([anteil] trägt nach dem Bestätigen die Fahrt).
+    final griffX = aufgeloest ? zuX(geraten!) : zuX(anteil);
+
+    // ── Strecke zwischen Tipp und (fahrender) Wahrheit ──────────────────
+    if (aufgeloest) {
+      final w = zuX(anteil);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTRB(
-              von, mitteY - kSpurHoehe / 2, bis, mitteY + kSpurHoehe / 2),
+          Rect.fromLTRB(min(griffX, w), mitteY - kSpurHoehe / 2,
+              max(griffX, w), mitteY + kSpurHoehe / 2),
           radius,
         ),
-        Paint()..color = kBalkenAbstand.withValues(alpha: 0.85),
-      );
-      // Der abgegebene Tipp bleibt als flacher Pflock stehen, während der
-      // Griff weiterwandert — sonst wäre nach der Animation nicht mehr zu
-      // sehen, worauf man getippt hatte.
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-              center: Offset(a, mitteY),
-              width: kGriffRand * 2,
-              height: kGriffGroesse * 0.7),
-          const Radius.circular(2),
-        ),
-        Paint()..color = kBalkenGewaehlt,
+        Paint()..color = kBalkenAbstand,
       );
     }
 
-    // ── Griff ───────────────────────────────────────────────────────────
-    final gx = zuX(anteil);
-    final gefuellt = echt == null ? kBalkenGewaehlt : kBalkenEcht;
-    // Harter Schatten ohne Weichzeichnung, wie bei allen Knöpfen der App.
+    // ── Griff: grün, Tintenrand, harter Schatten — der 3D-Stil der App ──
     canvas.drawCircle(
-      Offset(gx, mitteY + 3),
+      Offset(griffX, mitteY + 3),
       kGriffGroesse / 2,
       Paint()..color = kBalkenRahmen,
     );
     canvas.drawCircle(
-      Offset(gx, mitteY),
+      Offset(griffX, mitteY),
       kGriffGroesse / 2,
       Paint()..color = kBalkenRahmen,
     );
     canvas.drawCircle(
-      Offset(gx, mitteY),
+      Offset(griffX, mitteY),
       kGriffGroesse / 2 - kGriffRand,
-      Paint()..color = gefuellt,
+      Paint()..color = kBalkenGewaehlt,
     );
+
+    // ── Wahrheit: schmale Tintenmarke, obenauf ──────────────────────────
+    //
+    // Mit hellem Saum: Sie startet IM Griff und fährt aus ihm heraus — ohne
+    // Saum verschwände sie in dessen Tintenrand, solange beide sich decken.
+    if (aufgeloest) {
+      final marke = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+            center: Offset(zuX(anteil), mitteY),
+            width: kWahrheitBreite,
+            height: kWahrheitHoehe),
+        Radius.circular(kWahrheitBreite / 2),
+      );
+      canvas.drawRRect(
+          marke.inflate(1.5), Paint()..color = const Color(0xFFF5F4F0));
+      canvas.drawRRect(marke, Paint()..color = kBalkenEcht);
+    }
   }
 
   @override

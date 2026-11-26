@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/uebersetzungen.dart';
 import '../services/challenge_panel_signal.dart';
 import '../services/knopf_rueckmeldung.dart';
+import 'app_knopf.dart';
 import 'streak_feier_overlay.dart';
 
 /// Einheitlicher Abschluss-Button für alle Tages-Challenge-Ergebnis-Screens
@@ -42,23 +43,9 @@ class ChallengeFertigButton extends StatelessWidget {
           ChallengePanelSignal.zurueckZumPanel(context);
         }
       },
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF4A9E4A),
-          borderRadius: BorderRadius.circular(50),
-          border: Border.all(color: const Color(0xFF1A1A1A), width: 2.5),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0xFF1A1A1A), offset: Offset(0, 4), blurRadius: 0),
-          ],
-        ),
-        child: Text(t('Fertig'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
-      ),
+      // Die Optik liegt in [AppKnopf]; getippt wird hier aussen, der
+      // innere Knopf nimmt keine Berührung an — sonst liefe ein Tipp doppelt.
+      child: AbsorbPointer(child: AppKnopf(text: t('Fertig'), onTap: null)),
     );
   }
 }

@@ -36,9 +36,6 @@ const Map<String, String> uebersetzungenSchaetzen = {
   'Deine Schätzung': 'Your estimate',
   'Bestätigen': 'Confirm',
   'Richtiger Wert': 'Correct value',
-  'Richtiger Wert: {v}': 'Correct value: {v}',
-  'Abweichung: {n} Prozentpunkte': 'Deviation: {n} percentage points',
-  'Abweichung: {n} % der Skala': 'Deviation: {n}% of the scale',
   'Ergebnis anzeigen': 'Show result',
   'Weiter →': 'Next →',
 
@@ -47,7 +44,6 @@ const Map<String, String> uebersetzungenSchaetzen = {
   '🏆 Neuer Rekord!': '🏆 New record!',
   '🏆 Rekord:': '🏆 Record:',
   '{a} / {b} Punkte': '{a} / {b} points',
-  '+{n} Punkte': '+{n} points',
 
   '{n} Prozentpunkte daneben': '{n} percentage points off',
   '{n} % der Skala daneben': '{n}% of the scale off',

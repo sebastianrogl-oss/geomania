@@ -15,4 +15,9 @@ const Map<String, String> uebersetzungenSizeItUp = {
   'Genau getroffen — {echt}': 'Spot on — {echt}',
   'Richtig wäre {echt} — du lagst um das {faktor}-fache daneben.':
       'The answer is {echt} — you were off by a factor of {faktor}.',
+
+  // Unter den Punkten, vor dem richtigen Wert. Geteilt mit dem großen
+  // Schätzen (widgets/schaetz_ergebnis.dart).
+  'Richtig:': 'Correct:',
+  'Deine Wahl:': 'Your guess:',
 };

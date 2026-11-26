@@ -17,7 +17,6 @@ import 'uebersetzungen_streakziel.dart';
 import 'laender_fakten_en.dart';
 import 'laender_gebaeude_en.dart';
 import 'laender_grenzketten_en.dart';
-import 'schaetzen_fakten_en.dart';
 import 'uebersetzungen_lernpfad.dart';
 import 'uebersetzungen_lernwelten.dart';
 import 'uebersetzungen_mapquiz.dart';
@@ -104,7 +103,6 @@ final Map<String, String> uebersetzungen = {
   ...laenderFaktenEn,
   ...laenderGebaeudeEn,
   ...laenderGrenzkettenEn,
-  ...schaetzenFaktenEn,
   ...wirtschaftssektorenFrageEn,
   ...wirtschaftssektorenEn,
   ...exportgueterEn,

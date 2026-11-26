@@ -132,6 +132,14 @@ class DailyChallenge {
     await prefs.remove(_key());
   }
 
+  /// DEBUG: Streicht die heutige Erledigt-Marke EINER Challenge, die der
+  /// anderen bleiben stehen. Siehe [debugHeuteLeeren].
+  static Future<void> debugHeuteEntfernen(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final done = (prefs.getStringList(_key()) ?? []).toSet()..remove(id);
+    await prefs.setStringList(_key(), done.toList());
+  }
+
   static Duration untilMidnight() {
     final now = DateTime.now();
     final midnight = DateTime(now.year, now.month, now.day + 1);

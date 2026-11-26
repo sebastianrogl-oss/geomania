@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data/abzeichen_data.dart';
 import '../data/countries.dart';
+import '../data/country_rankings.dart';
 import '../data/lernpfad_data.dart';
 import '../services/ad_service.dart';
 import '../services/auth_service.dart';
@@ -13,6 +14,8 @@ import '../services/challenge_ergebnis_service.dart';
 import '../services/challenge_rekord_service.dart';
 import '../services/daily_challenge.dart';
 import '../services/daily_resume_service.dart';
+import '../services/debug_testhilfen.dart';
+import '../services/abzeichen_zuweisung_service.dart';
 import '../services/haptik_service.dart';
 import '../services/knopf_rueckmeldung.dart';
 import '../services/streak_ziel_service.dart';
@@ -27,7 +30,12 @@ import '../l10n/uebersetzungen.dart';
 import '../widgets/abzeichen_popup.dart';
 import '../services/abzeichen_service.dart';
 import '../widgets/streak_feier_overlay.dart';
+import 'higher_lower_screen.dart';
+import 'preis_schaetzen_screen.dart';
+import 'ranking_game_screen.dart';
 import 'size_it_up_screen.dart';
+import 'update_erzwungen_screen.dart';
+import '../services/station_session_service.dart';
 import 'station_quiz_screen.dart';
 import 'streak_ziel_screen.dart';
 import '../theme/app_theme.dart';
@@ -1081,6 +1089,140 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ));
   }
 
+  // ── DEBUG: Kategorie erzwingen (nur kDebugMode) ───────────────────────────
+  //
+  // Higher/Lower, großes Schätzen und Ranking ziehen ihre Kategorie aus dem
+  // Tagesdatum — eine bestimmte lässt sich im normalen Spiel nicht gezielt
+  // prüfen. Die Wahl gilt bis zum App-Neustart (siehe DebugTestHilfen) und
+  // setzt die drei Challenges für heute zurück, damit die nächste Runde sie
+  // garantiert spielt. Solange sie gilt, geht nichts in die Rangliste.
+  //
+  // Texte ohne t(): Debug-Einträge, die nie ein Spieler sieht, brauchen
+  // keine englische Fassung.
+  Future<void> _kategorieErzwingen() async {
+    final aktuell = DebugTestHilfen.erzwungeneKategorie?.id;
+    final gewaehlt = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('🐞 Kategorie für Higher/Lower, Schätzen, Ranking'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, ''),
+            child: Text(
+              '${aktuell == null ? '✓ ' : ''}Keine — Tageskategorie',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          for (final k in rankingCategories)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, k.id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  '${aktuell == k.id ? '✓ ' : ''}${k.emoji} ${k.label}',
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (gewaehlt == null) return;
+    await DebugTestHilfen.kategorieErzwingen(gewaehlt.isEmpty ? null : gewaehlt);
+    if (!mounted) return;
+    setState(() {});
+    final k = DebugTestHilfen.erzwungeneKategorie;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(k == null
+          ? '🐞 Wieder Tageskategorie — die drei Challenges sind zurückgesetzt'
+          : '🐞 ${k.label} erzwungen — Higher/Lower, Schätzen und Ranking '
+              'sind zurückgesetzt, Rangliste ist gesperrt'),
+      backgroundColor: const Color(0xFFB8570A),
+    ));
+  }
+
+  // ── DEBUG: Challenge direkt starten (nur kDebugMode) ──────────────────────
+  //
+  // Setzt die gewählte Challenge für heute zurück und öffnet sie ohne den
+  // Startbildschirm — beliebig oft hintereinander. Rekorde, Serien und
+  // Zähler laufen dabei mit (wie beim Gesamt-Reset oben).
+  Future<void> _challengeDirektStarten() async {
+    final auswahl = <(String, String, WidgetBuilder)>[
+      ('preis', 'Großes Schätzen', (_) => const PreisSchaetzenScreen()),
+      ('higher_lower', 'Higher or Lower', (_) => const HigherLowerScreen()),
+      ('ranking_game', 'Ranking', (_) => const RankingGameScreen()),
+      (kSizeItUpId, 'Size It Up', (_) => const SizeItUpScreen()),
+    ];
+    final wahl = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('🐞 Challenge direkt starten'),
+        children: [
+          for (var i = 0; i < auswahl.length; i++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, i),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(auswahl[i].$2,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (wahl == null) return;
+    final (id, _, builder) = auswahl[wahl];
+    if (id.isNotEmpty) await DebugTestHilfen.challengeZuruecksetzen(id);
+    if (!mounted) return;
+    Navigator.push(context, MaterialPageRoute<void>(builder: builder));
+  }
+
+  // ── DEBUG: Update-Sperre und Abzeichen-Zuweisung (nur kDebugMode) ─────────
+  //
+  // Lokale Gegenstücke zu den beiden Firestore-Schaltern. Sie zeigen, was am
+  // Gerät passiert — ob die Konsole und die Regeln stimmen, prüfen sie NICHT;
+  // dafür bleibt der Weg über Firestore.
+
+  void _updateSperreZeigen() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => const UpdateErzwungenScreen(debugVorschau: true),
+      ),
+    );
+  }
+
+  Future<void> _abzeichenZuweisungSimulieren() async {
+    final id = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('🐞 Welches Abzeichen zuweisen?'),
+        children: [
+          for (final a in alleAbzeichen)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, a.id),
+              child: Text('${a.name}  ·  ${a.id}',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+        ],
+      ),
+    );
+    if (id == null) return;
+    // Erst entziehen und den Merker leeren — sonst gälte die Zuweisung als
+    // schon abgearbeitet oder die Münze als schon vorhanden, und es käme
+    // beim zweiten Versuch kein Popup mehr.
+    await AbzeichenService.entziehen(id);
+    await AbzeichenZuweisungService.debugZuruecksetzen();
+    await AbzeichenZuweisungService.debugSimulieren([id]);
+    // Dasselbe wie der Home-Screen beim Start (_zeigeZugewieseneAbzeichen).
+    final neue = await AbzeichenZuweisungService.offeneAbzeichen();
+    if (!mounted || neue.isEmpty) return;
+    await AbzeichenPopup.zeigen(context, neue);
+    await AbzeichenZuweisungService.popupsErledigt();
+  }
+
   // ── DEBUG: Alles freischalten (nur kDebugMode) ────────────────────────────
   //
   // Schaltet nur die PRÜFUNG aus, statt Fortschritt zu schreiben — siehe
@@ -1344,6 +1486,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: t('Testmodus: bestimmtes Land/Modus öffnen'),
                   titleColor: const Color(0xFFB8570A),
                   onTap: _testmodusOeffnen,
+                ),
+                // Testhilfen für die Fixes — Texte ohne t(), siehe
+                // _kategorieErzwingen.
+                _Zeile(
+                  icon: Icons.category_rounded,
+                  title: 'Kategorie erzwingen (Debug)',
+                  subtitle: DebugTestHilfen.erzwungeneKategorie == null
+                      ? 'aus — Tageskategorie'
+                      : '${DebugTestHilfen.erzwungeneKategorie!.emoji} '
+                          '${DebugTestHilfen.erzwungeneKategorie!.label}',
+                  titleColor: const Color(0xFFB8570A),
+                  onTap: _kategorieErzwingen,
+                ),
+                _Zeile(
+                  icon: Icons.play_circle_outline_rounded,
+                  title: 'Challenge direkt starten (Debug)',
+                  titleColor: const Color(0xFFB8570A),
+                  onTap: _challengeDirektStarten,
+                ),
+                _Zeile(
+                  icon: Icons.drag_indicator_rounded,
+                  title: 'Sortier-Spiel mit Gleichstand (Debug)',
+                  titleColor: const Color(0xFFB8570A),
+                  // Das ECHTE Lernpfad-Sortierspiel (StationQuizScreen), nicht
+                  // der alte SortierSpielScreen — der ist in der App sonst
+                  // nirgends mehr erreichbar und sieht anders aus. Die
+                  // Stations-ID mit Präfix lässt den Fragen-Generator die
+                  // festen Gleichstands-Runden bauen (kDebugSortierGleichstand).
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => StationQuizScreen(
+                        station: LernStation(
+                          id: '$kDebugGleichstandPraefix'
+                              '${DateTime.now().millisecondsSinceEpoch}',
+                          modus: LernModus.sortierSpiel,
+                          fragenAnzahl: kDebugSortierGleichstand.length,
+                          laenderCodes: const ['FR'],
+                          kategorien: const [],
+                          schwierigkeitsgrad: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                _Zeile(
+                  icon: Icons.system_update_rounded,
+                  title: 'Update-Sperre zeigen (Debug)',
+                  titleColor: const Color(0xFFB8570A),
+                  onTap: _updateSperreZeigen,
+                ),
+                _Zeile(
+                  icon: Icons.card_giftcard_rounded,
+                  title: 'Abzeichen-Zuweisung simulieren (Debug)',
+                  titleColor: const Color(0xFFB8570A),
+                  onTap: _abzeichenZuweisungSimulieren,
                 ),
                 _Zeile(
                   icon: Icons.local_fire_department_rounded,

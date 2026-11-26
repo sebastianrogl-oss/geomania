@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '../data/abzeichen_data.dart';
 import 'abzeichen_service.dart';
 import 'auth_service.dart';
+import 'debug_testhilfen.dart';
 import 'profilbild_service.dart';
 
 class RanglisteService {
@@ -95,6 +96,13 @@ class RanglisteService {
     required String challengeId,
     required num wert,
   }) async {
+    // Debug mit erzwungener Kategorie: nicht in die Rangliste, die alle
+    // Spieler eines Tages in derselben Kategorie vergleicht. Im Release
+    // immer false.
+    if (DebugTestHilfen.ranglisteGesperrt) {
+      debugPrint('🐞 Rangliste übersprungen — Kategorie erzwungen');
+      return;
+    }
     await ergebnisSpeichern(
       challengeId: challengeId,
       wert: wert,

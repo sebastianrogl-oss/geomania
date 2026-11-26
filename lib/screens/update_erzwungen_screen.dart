@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../l10n/uebersetzungen.dart';
@@ -50,7 +51,11 @@ const _cDunkel = Color(0xFF1A1A1A);
 /// ein versehentliches Aussperren liegt an anderer Stelle: Jeder Fehlerfall
 /// der Prüfung lässt rein (siehe [UpdateZwangService]).
 class UpdateErzwungenScreen extends StatelessWidget {
-  const UpdateErzwungenScreen({super.key});
+  /// DEBUG: Vorschau aus dem Debug-Bereich — mit Zurück-Geste verlassbar.
+  /// Wirkt nur in kDebugMode; die echte Sperre bleibt eine Sackgasse.
+  final bool debugVorschau;
+
+  const UpdateErzwungenScreen({super.key, this.debugVorschau = false});
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +63,7 @@ class UpdateErzwungenScreen extends StatelessWidget {
     final symbol = _symbolGroesse(schirm);
 
     return PopScope(
-      canPop: false,
+      canPop: kDebugMode && debugVorschau,
       child: Scaffold(
         backgroundColor: kHintergrund,
         body: GradnetzHintergrund(

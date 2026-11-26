@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../data/country_rankings.dart';
 import '../l10n/uebersetzungen.dart';
+import '../services/debug_testhilfen.dart';
 import '../services/abzeichen_service.dart';
 import '../services/locale_service.dart';
 import '../services/challenge_ergebnis_service.dart';
@@ -149,7 +150,8 @@ class _PreisSchaetzenScreenState extends State<PreisSchaetzenScreen>
     final katIdx = Random(
       TagesSeedService.seedFuer(_kId) + 999,
     ).nextInt(rankingCategories.length);
-    _heutigeKat = rankingCategories[katIdx];
+    // Debug: fest gewählte Kategorie statt der des Tages (im Release null).
+    _heutigeKat = DebugTestHilfen.erzwungeneKategorie ?? rankingCategories[katIdx];
     _fahrt = AnimationController(vsync: this, duration: kFahrtDauer);
     if (widget.nurAnsicht) {
       _ladeHeutigesErgebnis();

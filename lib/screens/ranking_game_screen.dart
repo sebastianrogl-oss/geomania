@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../data/country_rankings.dart';
 import '../l10n/uebersetzungen.dart';
+import '../services/debug_testhilfen.dart';
 import '../services/abzeichen_service.dart';
 import '../services/challenge_ergebnis_service.dart';
 import '../services/challenge_panel_signal.dart';
@@ -342,8 +343,17 @@ class _RankingGameScreenState extends State<RankingGameScreen> {
   // Schleife mit unterschiedlichen Seeds aufrufen kann).
   (List<CountryRanking>, List<RankingCategory>) _zieheKombination(int seed) {
     final katRng = Random(seed + 77);
-    final tagesKats =
+    var tagesKats =
         (List.of(rankingCategories)..shuffle(katRng)).take(_kAnzahl).toList();
+
+    // Debug: Die fest gewählte Kategorie ist garantiert dabei (im Release
+    // null). Sie ersetzt die erste gezogene, statt angehängt zu werden —
+    // die Runde hat genau _kAnzahl Kategorien. Gezogen wird HIER und nicht
+    // nach _baue(), damit _istGueltigeKombination sie mitprüft.
+    final debugKat = DebugTestHilfen.erzwungeneKategorie;
+    if (debugKat != null && !tagesKats.any((k) => k.id == debugKat.id)) {
+      tagesKats = [debugKat, ...tagesKats.skip(1)];
+    }
 
     final rng = Random(seed);
     final pool = countryRankings

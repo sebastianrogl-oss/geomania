@@ -113,8 +113,29 @@ class AbzeichenZuweisungService {
       if (uid == null) return;
 
       final zugewiesen = await _zugewieseneIds(uid);
-      if (zugewiesen.isEmpty) return;
+      await _verarbeiten(uid, zugewiesen);
+    } catch (e) {
+      debugPrint('[Abzeichen-Zuweisung] fehlgeschlagen: $e');
+    }
+  }
 
+  /// DEBUG: Verarbeitet [ids], als stünden sie im Firestore-Dokument des
+  /// Spielers — derselbe Weg wie [pruefeBeimStart] ab dem Lesen. Damit lässt
+  /// sich Verleihen, Merken und Popup am Gerät prüfen, ohne die Konsole
+  /// anzufassen. Ohne Anmeldung unter einer festen Ersatz-uid. Im Release
+  /// wirkungslos.
+  static Future<void> debugSimulieren(List<String> ids) async {
+    if (!kDebugMode) return;
+    String? uid;
+    try {
+      uid = AuthService.uid;
+    } catch (_) {}
+    await _verarbeiten(uid ?? 'debug', ids);
+  }
+
+  static Future<void> _verarbeiten(String uid, List<String> zugewiesen) async {
+    if (zugewiesen.isEmpty) return;
+    try {
       final prefs = await SharedPreferences.getInstance();
       final erledigt = (prefs.getStringList(_kErledigt) ?? []).toSet();
       final offen = (prefs.getStringList(_kPopupOffen) ?? []).toSet();

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/abzeichen_data.dart';
 import '../data/country_rankings.dart';
 import '../l10n/uebersetzungen.dart';
+import '../services/debug_testhilfen.dart';
 import '../services/locale_service.dart';
 import '../services/abzeichen_service.dart';
 import '../services/challenge_ergebnis_service.dart';
@@ -324,6 +325,8 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
     // Tägliche Kategorie: einmal pro Tag fest, anderen Seed als Preis-Schätzen
     final katRng = Random(TagesSeedService.seedFuer(_kId) + 555);
     _category = rankingCategories[katRng.nextInt(rankingCategories.length)];
+    // Debug: fest gewählte Kategorie statt der des Tages (im Release null).
+    _category = DebugTestHilfen.erzwungeneKategorie ?? _category;
     _generiereSeedLaender();
 
     final zwischenstand = await DailyResumeService.laden(_kId);

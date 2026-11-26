@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import '../data/alle_laender.dart';
 import '../data/countries.dart';
 import '../data/country_rankings.dart';
@@ -275,6 +276,22 @@ const Map<String, String> _kontinentAnzeigename = {
 };
 
 // ── FragenGenerator ───────────────────────────────────────────────────────────
+
+/// DEBUG: Stations-IDs mit diesem Anfang bekommen statt zufälliger Fragen die
+/// festen Runden aus [kDebugSortierGleichstand]. Wirkt nur in kDebugMode.
+const kDebugGleichstandPraefix = 'debug_gleichstand_';
+
+/// DEBUG: drei Sortier-Runden des Lernpfads mit garantiertem Gleichstand.
+///
+///  1. Lebenserwartung, ZWEI gleiche: Frankreich = Neuseeland (82,5).
+///  2. Küstenlänge mit NULL: Österreich = Schweiz (0, Binnenstaaten), dazu
+///     Rumänien = Libanon (225 km).
+///  3. Lebenserwartung, DREI gleiche: Polen = Estland = Kuwait (77,8).
+const kDebugSortierGleichstand = [
+  ('lebenserwartung', ['FR', 'NZ', 'JP', 'BR', 'NG']),
+  ('kuestenlange', ['AT', 'CH', 'RO', 'LB', 'NO']),
+  ('lebenserwartung', ['PL', 'EE', 'KW', 'JP', 'NG']),
+];
 
 class FragenGenerator {
   // Caches (lazy-init beim ersten Aufruf)
@@ -732,6 +749,11 @@ class FragenGenerator {
 
   static Future<List<Frage>> _baueFragen(LernStation station) async {
     _initCaches();
+    // DEBUG: feste Gleichstands-Runden statt Zufall — siehe
+    // kDebugSortierGleichstand. Im Release nie erreichbar.
+    if (kDebugMode && station.id.startsWith(kDebugGleichstandPraefix)) {
+      return debugGleichstandFragen(station.id);
+    }
     final pool = station.laenderCodes.where((c) => c != '*').toList();
     if (pool.isEmpty) return [];
     final kontinent = _kontinent(station);
@@ -1261,6 +1283,42 @@ class FragenGenerator {
 
       fragen.add(Frage(
         id: '${station.id}_s_$runde',
+        frage: t('Sortiere nach: {k} (größte zuerst)', {'k': kategorie.label}),
+        richtigeAntwort: sortiert.join(','),
+        antwortOptionen: gemischt,
+        modus: LernModus.sortierSpiel,
+        laenderCode: '',
+        meta: {
+          'kategorie': kategorie.id,
+          'kategorieLabel': kategorie.label,
+          'laenderCodes': fuenf,
+          'sortierung': 'absteigend',
+          'einheit': kategorie.einheit,
+          'werte': {for (final iso2 in fuenf) iso2: kategorie.wert(iso2)},
+        },
+      ));
+    }
+    return fragen;
+  }
+
+  // ── DEBUG: Sortier-Runden mit Gleichstand (nur kDebugMode) ────────────────
+  //
+  // Im echten Spiel ist ein Gleichstand Zufall; zum Prüfen der Bewertung muss
+  // er garantiert kommen. Gebaut wird GENAU wie in _sortierSpiel — dieselbe
+  // Frage, dieselben meta-Felder —, nur mit festen Ländern. Der Spieler sieht
+  // damit das echte Lernpfad-Sortierspiel, nicht einen Nachbau.
+  //
+  // Alle Werte stammen aus den echten Daten; test/debug_testhilfen_test.dart
+  // prüft, dass die Gleichstände dort bestehen.
+  static List<Frage> debugGleichstandFragen(String stationId) {
+    final fragen = <Frage>[];
+    for (final (katId, fuenf) in kDebugSortierGleichstand) {
+      final kategorie = _spielKategorien.firstWhere((k) => k.id == katId);
+      final sortiert = List.of(fuenf)
+        ..sort((a, b) => kategorie.wert(b)!.compareTo(kategorie.wert(a)!));
+      final gemischt = List.of(sortiert)..shuffle(_rng);
+      fragen.add(Frage(
+        id: '${stationId}_s_${fragen.length}',
         frage: t('Sortiere nach: {k} (größte zuerst)', {'k': kategorie.label}),
         richtigeAntwort: sortiert.join(','),
         antwortOptionen: gemischt,

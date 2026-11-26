@@ -230,9 +230,8 @@ const Map<String, String> uebersetzungenLernpfad = {
   'Die zweite Hälfte gehört dir!': 'The second half is yours!',
   'Dranbleiben lohnt sich!': 'Sticking with it pays off!',
 
-  'Abschluss ✅': 'Finale ✅',
   'Abschluss': 'Finale',
-  'Abschnitt ✅': 'Section ✅',
+  'Abschnitt': 'Section',
   'Checkpoint': 'Checkpoint',
   'Wiederholung starten': 'Start review',
 

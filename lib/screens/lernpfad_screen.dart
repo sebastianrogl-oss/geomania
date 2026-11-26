@@ -257,11 +257,11 @@ class _AbschnittKarte extends StatelessWidget {
                           ],
                         ),
                       ),
+                      // Abgeschlossen: rechts nichts — der Haken ist
+                      // ersatzlos entfallen, das Schloss bleibt.
                       if (!frei)
                         const Text('🔒', style: TextStyle(fontSize: 18))
-                      else if (abgeschlossen)
-                        const Text('✅', style: TextStyle(fontSize: 18))
-                      else ...[
+                      else if (!abgeschlossen) ...[
                         Text(
                           '$doneCount/${abschnitt.stationen.length}',
                           style: const TextStyle(

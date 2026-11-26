@@ -1477,15 +1477,17 @@ class _MeilensteinBtn extends StatelessWidget {
     final String label;
     if (istLetzter) {
       icon = istDone ? '🏆' : '⭐';
+      // Abgeschlossen ohne Haken: Das Symbol (🏆 bzw. 🎁) zeigt den
+      // Abschluss schon, der Haken im Text war doppelt.
       label = istDone
-          ? t('Abschluss ✅')
+          ? t('Abschluss')
           : wiederholungAktiv
           ? t('Wiederholung starten')
           : t('Abschluss');
     } else {
       icon = istDone ? '🎁' : '📖';
       label = istDone
-          ? t('Abschnitt ✅')
+          ? t('Abschnitt')
           : wiederholungAktiv
           ? t('Wiederholung starten')
           : t('Checkpoint');
@@ -1879,15 +1881,13 @@ class _AbschnittTrenner extends StatelessWidget {
                 child: Center(child: _Schloss()),
               ),
             )
-          else
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
+          // Abgeschlossen: rechts nichts — der Haken ist ersatzlos entfallen.
+          else if (!istDone)
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
               child: Text(
-                istDone ? '✅' : '▼',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: istFrei && !istDone ? const Color(0xFF4A9E4A) : null,
-                ),
+                '▼',
+                style: TextStyle(fontSize: 16, color: Color(0xFF4A9E4A)),
               ),
             ),
         ],

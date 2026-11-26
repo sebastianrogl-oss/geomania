@@ -14,6 +14,7 @@ import '../services/tages_seed_service.dart';
 import '../services/rangliste_service.dart';
 import '../services/knopf_rueckmeldung.dart';
 import '../services/sound_service.dart';
+import '../widgets/wackeln.dart';
 import '../widgets/abzeichen_popup.dart';
 import '../widgets/challenge_ergebnis_header.dart';
 import '../widgets/challenge_fertig_button.dart';
@@ -183,9 +184,45 @@ class HigherLowerScreen extends StatefulWidget {
   State<HigherLowerScreen> createState() => _HigherLowerScreenState();
 }
 
+// ── Auflösung: Ablauf nach dem Tipp ───────────────────────────────────────────
+//
+// Vorher stand der Wert der unteren Karte sofort da, und 1,1 s später ging es
+// weiter. Jetzt hat die Auflösung eine Reihenfolge, und erst wenn sie durch
+// ist, beginnt der Wechsel zur nächsten Runde — beide kommen sich nie in die
+// Quere:
+//
+//   0 ms        Tipp. Die angetippte Seite färbt sich (wie bisher), der Wert
+//               der unteren Karte beginnt bei 0 zu zählen.
+//               FALSCH: im selben Moment wackelt auf der angetippten Karte
+//               das Zahlenfeld (400 ms, [wackelOffset], dasselbe Wackeln wie
+//               bei falschen Antworten im Lernpfad). Die rote Fläche dahinter
+//               steht still.
+//   600 ms      Der Wert steht.
+//               RICHTIG: die Trefferzahl oben rollt um — die alte nach oben
+//               hinaus, die neue von unten herein, das Muster der Streak-Feier.
+//   1150 ms     RICHTIG: Wisch zur nächsten Runde (unverändert).
+//   1400 ms     FALSCH: das Ergebnis.
+//
+// Eingaben sind die ganze Zeit gesperrt ([_tippenGesperrt]: _answered ist ab
+// dem Tipp gesetzt, danach übernimmt der Wisch).
+
+/// Wie lange der aufgedeckte Wert von 0 auf seinen Wert zählt.
+const Duration _kZaehlDauer = Duration(milliseconds: 600);
+
+/// Wechsel der Trefferzahl oben.
+const Duration _kTrefferWechsel = Duration(milliseconds: 350);
+
+/// Ab dem Tipp: Weiter zur nächsten Runde bzw. zum Ergebnis.
+const Duration _kWeiterNachRichtig = Duration(milliseconds: 1150);
+const Duration _kWeiterNachFalsch = Duration(milliseconds: 1400);
+
 class _HigherLowerScreenState extends State<HigherLowerScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const _kId = 'higher_lower';
+
+  /// Das Wackeln des Zahlenfelds auf der angetippten Karte bei einer
+  /// falschen Antwort.
+  late final AnimationController _wackel;
 
   /// Treibt die Wisch-Bewegung nach einer richtigen Antwort.
   late final AnimationController _wisch;
@@ -238,6 +275,7 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
   void initState() {
     super.initState();
     _wisch = AnimationController(vsync: this, duration: _kWischDauer);
+    _wackel = AnimationController(vsync: this, duration: kWackelDauer);
     if (widget.nurAnsicht) {
       _ladeHeutigesErgebnis();
     } else {
@@ -248,6 +286,7 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
   @override
   void dispose() {
     _wisch.dispose();
+    _wackel.dispose();
     super.dispose();
   }
 
@@ -388,7 +427,8 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
       _ausKarte = ausKarte;
       _leftCountry = _rightCountry;
       _rightCountry = neuesLand;
-      _score++;
+      // _score ist schon hochgezählt — beim Ende der Zählung (siehe _guess),
+      // damit die Trefferzahl umrollt, bevor die Karten wischen.
       _answered = false;
       _lastCorrect = null;
       _wahlUnten = null;
@@ -443,7 +483,20 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
       _rundungsGleichstand = rundungsGleichstand;
     });
 
-    Future.delayed(const Duration(milliseconds: 1100), () async {
+    // FALSCH: sofort wackeln — im selben Moment, in dem die Antwort als
+    // falsch feststeht. Vorher wartete das Wackeln auf das Ende des
+    // Hochzählens (600 ms) und kam dadurch gefühlt eine Sekunde zu spät.
+    if (!correct) _wackel.forward(from: 0);
+
+    // RICHTIG: Wenn der Wert fertig gezählt hat, rollt die Trefferzahl um.
+    if (correct) {
+      Future.delayed(_kZaehlDauer, () {
+        if (mounted) setState(() => _score++);
+      });
+    }
+
+    Future.delayed(correct ? _kWeiterNachRichtig : _kWeiterNachFalsch,
+        () async {
       if (!mounted) return;
       if (correct) {
         // Setzt den Zustand um UND startet die Wisch-Bewegung.
@@ -554,8 +607,8 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
         return '${v.toInt()} ${en ? 'medals' : 'Medaillen'}';
       case 'highest_point':
         return '${_fmtInt(v.toInt())} m';
-      case 'debt':
-        return '${dec(1)} % ${en ? 'GDP' : 'BIP'}';
+      case 'precipitation':
+        return '${_fmtInt(v.round())} ${en ? 'mm/year' : 'mm/Jahr'}';
       default:
         return '${dec(1)} ${_category.unit}';
     }
@@ -644,14 +697,7 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
               _KopfFeld(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    '$_score',
-                    style: const TextStyle(
-                      color: Color(0xFF1A1A1A),
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  child: _ZahlWechsel(wert: _score),
                 ),
               ),
               Align(
@@ -832,6 +878,11 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
   double _abschnitt(double roh, double von, double bis) =>
       Curves.easeInOut.transform(((roh - von) / (bis - von)).clamp(0.0, 1.0));
 
+  /// Das Wackeln für die Karte auf [unten] — nur bei einer falschen Antwort
+  /// und nur auf der angetippten Seite, sonst null.
+  Animation<double>? _wackelFuer({required bool unten}) =>
+      _lastCorrect == false && _wahlUnten == unten ? _wackel : null;
+
   /// Die obere Karte — immer aufgedeckt.
   Widget _obenPanel() {
     return _RevealedPanel(
@@ -840,6 +891,7 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
       label: _category.label,
       bgColor: _answered && _wahlUnten == false ? _rueckmeldung : kHintergrund,
       isCorrect: _answered && _wahlUnten == false ? _lastCorrect : null,
+      wackel: _wackelFuer(unten: false),
       hinweis: _answered && _wahlUnten == false && _rundungsGleichstand
           ? t('Fast identisch! Beide Werte zählen als richtig.')
           : null,
@@ -858,9 +910,13 @@ class _HigherLowerScreenState extends State<HigherLowerScreen>
     return _RevealedPanel(
       country: _rightCountry,
       value: _fmt(_category.getValue(_rightCountry)!),
+      // Der aufgedeckte Wert zählt von 0 auf seinen Wert — in derselben
+      // Schreibweise, die am Ende stehen bleibt.
+      zaehlen: (wert: _category.getValue(_rightCountry)!, format: _fmt),
       label: _category.label,
       bgColor: _wahlUnten == true ? _rueckmeldung : kHintergrund,
       isCorrect: _wahlUnten == true ? _lastCorrect : null,
+      wackel: _wackelFuer(unten: true),
       hinweis: _wahlUnten == true && _rundungsGleichstand
           ? t('Fast identisch! Beide Werte zählen als richtig.')
           : null,
@@ -1101,6 +1157,14 @@ class _RevealedPanel extends StatelessWidget {
   final bool? isCorrect;
   final String? hinweis;
 
+  /// Gesetzt: Der Wert zählt beim Erscheinen von 0 auf [zaehlen.wert] hoch,
+  /// statt sofort dazustehen. Am Ende steht genau [value].
+  final ({double wert, String Function(double) format})? zaehlen;
+
+  /// Gesetzt: Das Zahlenfeld (Wert samt weißem Rahmen) wackelt seitlich mit
+  /// [wackelOffset]. Nur das Feld — die Fläche der Karte bleibt stehen.
+  final Animation<double>? wackel;
+
   const _RevealedPanel({
     required this.country,
     required this.value,
@@ -1108,7 +1172,22 @@ class _RevealedPanel extends StatelessWidget {
     required this.bgColor,
     this.isCorrect,
     this.hinweis,
+    this.zaehlen,
+    this.wackel,
   });
+
+  Widget _wackelnd(Widget feld) {
+    final w = wackel;
+    if (w == null) return feld;
+    return AnimatedBuilder(
+      animation: w,
+      builder: (context, kind) => Transform.translate(
+        offset: Offset(wackelOffset(w.value), 0),
+        child: kind,
+      ),
+      child: feld,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1161,7 +1240,7 @@ class _RevealedPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Container(
+                _wackelnd(Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 10,
@@ -1170,15 +1249,20 @@ class _RevealedPanel extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Text(
-                    value,
-                    style: const TextStyle(
-                      color: Color(0xFF1A1A1A),
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+                  child: zaehlen == null
+                      ? Text(value, style: _kWertStil)
+                      : TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: zaehlen!.wert),
+                          duration: _kZaehlDauer,
+                          curve: Curves.easeOutCubic,
+                          builder: (context, v, _) => Text(
+                            // Am Ziel exakt der Endtext — Rundungen im
+                            // Zwischenwert dürfen das Ergebnis nicht färben.
+                            v == zaehlen!.wert ? value : zaehlen!.format(v),
+                            style: _kWertStil,
+                          ),
+                        ),
+                )),
                 // KEIN Zeichen mehr, weder Haken noch Kreuz: Die Fläche
                 // trägt die Rückmeldung allein, ein Symbol darüber sagt
                 // dasselbe ein zweites Mal. Der Haken bei der richtigen
@@ -1205,6 +1289,60 @@ class _RevealedPanel extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stil des Werts auf einer aufgedeckten Karte. Ziffern in fester Breite,
+/// damit die Box beim Hochzählen nicht zappelt.
+const TextStyle _kWertStil = TextStyle(
+  color: Color(0xFF1A1A1A),
+  fontSize: 21,
+  fontWeight: FontWeight.w800,
+  fontFeatures: [FontFeature.tabularFigures()],
+);
+
+/// Die Trefferzahl im Kopf: rollt um wie die Streak-Zahl bei der
+/// Streak-Feier — die alte gleitet nach oben hinaus, die neue kommt von
+/// unten herein, beide mit easeInOutCubic (siehe streak_feier_overlay.dart).
+class _ZahlWechsel extends StatelessWidget {
+  final int wert;
+  const _ZahlWechsel({required this.wert});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: _kTrefferWechsel,
+        switchInCurve: Curves.easeInOutCubic,
+        switchOutCurve: Curves.easeInOutCubic,
+        layoutBuilder: (aktuell, vorige) => Stack(
+          alignment: Alignment.center,
+          children: [...vorige, ?aktuell],
+        ),
+        transitionBuilder: (kind, animation) {
+          // Dieselbe Animation läuft für die gehende Zahl rückwärts: Die neue
+          // kommt von unten (1 → 0), die alte geht nach oben (0 → −1).
+          final neu = kind.key == ValueKey(wert);
+          final weg = Tween<Offset>(
+            begin: neu ? const Offset(0, 1) : const Offset(0, -1),
+            end: Offset.zero,
+          ).animate(animation);
+          return SlideTransition(
+            position: weg,
+            child: FadeTransition(opacity: animation, child: kind),
+          );
+        },
+        child: Text(
+          '$wert',
+          key: ValueKey(wert),
+          style: const TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),

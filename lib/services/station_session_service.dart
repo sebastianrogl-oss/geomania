@@ -2958,7 +2958,6 @@ class FragenGenerator {
             'gesamt': feld.length,
             'wert': wert,
             'einheit': kat.unit,
-            'emoji': kat.emoji,
           },
       ));
     }

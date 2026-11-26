@@ -161,16 +161,19 @@ void main() {
     await tester.pump();
     // Direkt nach dem Tap: Ergebnis-Ansicht mit korrekter Reihenfolge, OHNE
     // dass automatisch weitergesprungen wird (kein Timer mehr).
-    expect(find.textContaining('Richtig (nach'), findsOneWidget);
+    // (Die Überschrift bleibt seit der Fahrt-Animation dieselbe; die
+    // Auflösung erkennt man am Weiter-Knopf an Stelle von Prüfen.)
+    expect(find.text('Reihenfolge prüfen'), findsNothing);
     expect(find.text('Weiter'), findsOneWidget);
 
     // Auch nach 3 Sekunden warten: UI bleibt stehen (kein Auto-Advance).
     await tester.pump(const Duration(seconds: 3));
-    expect(find.textContaining('Richtig (nach'), findsOneWidget);
+    expect(find.text('Weiter'), findsOneWidget);
+    expect(find.text('Reihenfolge prüfen'), findsNothing);
 
     // Erst der manuelle Tap auf "Weiter" bringt die nächste Frage.
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Richtig (nach'), findsNothing);
+    expect(find.text('Reihenfolge prüfen'), findsOneWidget);
   });
 }

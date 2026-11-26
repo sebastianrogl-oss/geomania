@@ -34,10 +34,6 @@ const Map<String, String> uebersetzungenStationQuiz = {
   'Skip Level': 'Skip level',
 
   '↑ Größtes oben  |  Kleinstes unten ↓': '↑ Largest on top  |  Smallest at bottom ↓',
-  'Richtig (nach {kategorie}, größte zuerst):': 'Correct (by {kategorie}, largest first):',
-  'Richtige Reihenfolge:': 'Correct order:',
-  '✅ Perfekte Reihenfolge!': '✅ Perfect order!',
-  '{a} von {b} richtig sortiert': '{a} of {b} sorted correctly',
 
   'Schätzung bestätigen': 'Confirm estimate',
   'Deine Schätzung: {v}': 'Your estimate: {v}',

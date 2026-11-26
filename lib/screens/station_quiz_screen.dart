@@ -1571,7 +1571,11 @@ class _WackelTileState extends State<_WackelTile>
 // Weiter-artigen Buttons der App identisch aussehen.
 class _WeiterButton extends StatelessWidget {
   final VoidCallback onTap;
-  const _WeiterButton({required this.onTap});
+
+  /// Beschriftung; ohne Angabe "Weiter". Das Sortier-Spiel nutzt denselben
+  /// Knopf für "Reihenfolge prüfen" — ein 3D-Knopf, nicht zwei.
+  final String? text;
+  const _WeiterButton({required this.onTap, this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -1589,7 +1593,7 @@ class _WeiterButton extends StatelessWidget {
                 color: Color(0xFF1A1A1A), offset: Offset(0, 4), blurRadius: 0),
           ],
         ),
-        child: Text(t('Weiter'),
+        child: Text(text ?? t('Weiter'),
             textAlign: TextAlign.center,
             style: const TextStyle(
                 fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
@@ -2218,10 +2222,178 @@ class _SortierUI extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return geprueft ? _ErgebnisAnsicht(frage: frage, nutzerReihenfolge: reihenfolge, onWeiter: onWeiter)
-        : _SortierListe(frage: frage, reihenfolge: reihenfolge, onReorder: onReorder, onPruefen: onPruefen);
+    return geprueft
+        ? _SortierAufloesung(
+            key: ValueKey('aufloesung_${frage.id}'),
+            frage: frage,
+            nutzerReihenfolge: reihenfolge,
+            onWeiter: onWeiter)
+        : _SortierListe(
+            frage: frage,
+            reihenfolge: reihenfolge,
+            onReorder: onReorder,
+            onPruefen: onPruefen);
   }
 }
+
+// ── Sortier-Spiel: Maße ──────────────────────────────────────────────────────
+//
+// Eine Karte und ihr Abstand — gemeinsam für die Ziehliste und die Auflösung.
+// Beide Ansichten MÜSSEN dieselbe Geometrie haben: Die Auflösung beginnt
+// genau dort, wo die Liste aufhört, und jeder Pixel Unterschied wäre beim
+// Umschalten ein Ruck.
+const double _kSortierKarteHoehe = 56;
+const double _kSortierKarteAbstand = 8;
+const double _kSortierZeile = _kSortierKarteHoehe + _kSortierKarteAbstand;
+
+/// Höchstens so viel der Kartenbreite bekommt der Wert rechts. Auf 320
+/// Pixeln lief ein langer Wert ("1,2 Mrd. USD") sonst über den Rand; jetzt
+/// wird er in diesem Rahmen verkleinert, und der Name behält den Rest.
+const double _kSortierWertAnteil = 0.38;
+
+/// Die Kopfzeilen über der Liste — in beiden Ansichten dieselben, aus
+/// demselben Grund: Wechselte beim Prüfen die Überschrift (früher "Richtig
+/// (nach …, größte zuerst):" ohne den Pfeil-Hinweis), rutschte die ganze
+/// Liste um eine Zeile nach oben, genau während die Karten losfahren.
+class _SortierKopf extends StatelessWidget {
+  final Frage frage;
+  const _SortierKopf({required this.frage});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Text(
+            frage.frage,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t('↑ Größtes oben  |  Kleinstes unten ↓'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF888888)),
+          ),
+          const SizedBox(height: 16),
+        ],
+      );
+}
+
+/// Eine Karte des Sortier-Spiels — in der Ziehliste und in der Auflösung
+/// dasselbe Bauteil.
+///
+/// [aufgeloest] (0…1) blendet die Auflösung ein: Hintergrund von Grau nach
+/// Grün bzw. Rot, Wert und gegebenenfalls der getippte Platz erscheinen,
+/// der Griff verschwindet. Bei 0 ist sie die Karte aus der Ziehliste.
+class _SortierKarte extends StatelessWidget {
+  final String iso2;
+  final Widget nummer;
+  final double aufgeloest;
+  final bool warRichtig;
+  final double? wert;
+  final String einheit;
+  final int? nutzerPlatz;
+
+  const _SortierKarte({
+    required this.iso2,
+    required this.nummer,
+    this.aufgeloest = 0,
+    this.warRichtig = true,
+    this.wert,
+    this.einheit = '',
+    this.nutzerPlatz,
+  });
+
+  static const _grau = Color(0xFFEAEAE5);
+  static const _gruen = Color(0xFFD4EDD4);
+  static const _rot = Color(0xFFEDD4D4);
+
+  @override
+  Widget build(BuildContext context) {
+    final co = _countryByIso2(iso2);
+    return LayoutBuilder(builder: (context, grenzen) => Container(
+      height: _kSortierKarteHoehe,
+      decoration: BoxDecoration(
+        color: Color.lerp(_grau, warRichtig ? _gruen : _rot, aufgeloest),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 12),
+          nummer,
+          const SizedBox(width: 10),
+          FlaggenWidget(
+              countryCode: iso2, width: 36, height: 24, borderRadius: 4),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              co?.name ?? iso2,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+          ),
+          // Griff und Auflösung teilen sich den rechten Rand: Der Griff
+          // blendet aus, Wert (und bei falscher Stelle der getippte Platz)
+          // blenden ein. Im Stack, damit die Zeile dabei nicht umbricht.
+          Stack(
+            alignment: Alignment.centerRight,
+            children: [
+              Opacity(
+                opacity: 1 - aufgeloest,
+                child: const Icon(Icons.drag_handle,
+                    color: Color(0xFFBBBBBB), size: 20),
+              ),
+              if (aufgeloest > 0)
+                Opacity(
+                  opacity: aufgeloest,
+                  child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: grenzen.maxWidth * _kSortierWertAnteil),
+                  child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  // Wert und getippter Platz UNTEREINANDER: nebeneinander
+                  // nahmen sie auf 320 Pixeln so viel Breite, dass
+                  // "Frankreich" mitten im Wort umbrach.
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (wert != null)
+                        Text(
+                          _formatGrosswert(wert!, einheit),
+                          style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF555555)),
+                        ),
+                      // HAKEN UND KREUZ SIND RAUS. Die Zeile ist ohnehin
+                      // ganzflächig grün oder rot hinterlegt — das Symbol
+                      // daneben sagte dasselbe ein zweites Mal. Der Hinweis
+                      // auf den getippten Platz bleibt: Er trägt eine
+                      // Auskunft, die die Farbe nicht gibt.
+                      if (!warRichtig && nutzerPlatz != null) ...[
+                        Text(t('(Platz {n})', {'n': '$nutzerPlatz'}),
+                            style: const TextStyle(
+                                fontSize: 10, color: Color(0xFF888888))),
+                      ],
+                    ],
+                  ),
+                  ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+    ));
+  }
+}
+
+Widget _sortierNummer(int n) => Text('$n.',
+    style: const TextStyle(
+        fontWeight: FontWeight.w700, color: Color(0xFF666666)));
 
 // ── Sortier-Spiel: Drag&Drop-Liste (vor dem Prüfen) ──────────────────────────
 
@@ -2242,20 +2414,9 @@ class _SortierListe extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(
-          frage.frage,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          t('↑ Größtes oben  |  Kleinstes unten ↓'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: Color(0xFF888888)),
-        ),
-        const SizedBox(height: 16),
+        _SortierKopf(frage: frage),
         SizedBox(
-          height: reihenfolge.length * 64.0,
+          height: reihenfolge.length * _kSortierZeile,
           child: ReorderableListView.builder(
             shrinkWrap: true,
             // Ganze Kachel soll als Griff dienen (nicht nur ein schmaler
@@ -2272,202 +2433,151 @@ class _SortierListe extends StatelessWidget {
             itemCount: reihenfolge.length,
             itemBuilder: (ctx, i) {
               final iso2 = reihenfolge[i];
-              final co = _countryByIso2(iso2);
               return ReorderableDragStartListener(
                 key: ValueKey(iso2),
                 index: i,
-                child: Container(
-                  height: 56,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAEAE5),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 12),
-                      Text('${i + 1}.', style: const TextStyle(
-                          fontWeight: FontWeight.w700, color: Color(0xFF666666))),
-                      const SizedBox(width: 10),
-                      FlaggenWidget(
-                          countryCode: iso2,
-                          width: 36,
-                          height: 24,
-                          borderRadius: 4),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          co?.name ?? iso2,
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      const Icon(Icons.drag_handle,
-                          color: Color(0xFFBBBBBB), size: 20),
-                      const SizedBox(width: 12),
-                    ],
-                  ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.only(bottom: _kSortierKarteAbstand),
+                  child: _SortierKarte(
+                      iso2: iso2, nummer: _sortierNummer(i + 1)),
                 ),
               );
             },
           ),
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: onPruefen,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4A9E4A),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Text(t('Reihenfolge prüfen'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          ),
-        ),
+        // Derselbe 3D-Knopf wie "Weiter" — er steht nach dem Prüfen an
+        // genau dieser Stelle, beide sind gleich hoch.
+        _WeiterButton(onTap: onPruefen, text: t('Reihenfolge prüfen')),
       ],
     );
   }
 }
 
-// ── Sortier-Spiel: Ergebnis mit korrekter Reihenfolge + Werten ──────────────
+// ── Sortier-Spiel: Auflösung (nach dem Prüfen) ───────────────────────────────
 
-class _ErgebnisAnsicht extends StatelessWidget {
+/// Fahrt der Karten in die richtige Reihenfolge, danach blendet die
+/// Auflösung ein. Zusammen 700 ms, die Fahrt selbst 500.
+const Duration _kSortierAufloesungDauer = Duration(milliseconds: 700);
+const double _kSortierFahrtAnteil = 500 / 700;
+
+/// Die Auflösung: Die Karten stehen zuerst, wie der Spieler sie sortiert hat,
+/// und gleiten dann an ihren richtigen Platz. Ein Land, das weit daneben lag,
+/// fährt weit — der Weg selbst zeigt den Fehler. Erst wenn alle stehen,
+/// blenden Werte und Farben ein.
+///
+/// GLEICHSTÄNDE BLEIBEN STEHEN. Das Ziel ist [SortierBewertung.musterloesung]:
+/// dieselbe Sortierung, die innerhalb gleicher Werte aber die Reihenfolge
+/// des Spielers übernimmt. Zwei Länder auf demselben Wert tauschen also nie
+/// sinnlos die Plätze — und weil Anzeige und Bewertung dieselbe Liste
+/// nutzen, ist eine stehengebliebene Karte immer auch eine richtige.
+///
+/// Während der Fahrt nimmt die Ansicht keine Eingaben an; der Weiter-Knopf
+/// wird erst danach aktiv.
+class _SortierAufloesung extends StatefulWidget {
   final Frage frage;
   final List<String> nutzerReihenfolge;
   final VoidCallback onWeiter;
 
-  const _ErgebnisAnsicht({
+  const _SortierAufloesung({
+    super.key,
     required this.frage,
     required this.nutzerReihenfolge,
     required this.onWeiter,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final werte = _StationQuizScreenState._sortierWerte(frage);
-    final einheit = frage.meta['einheit'] as String? ?? '';
-    final kategorieLabel = frage.meta['kategorieLabel'] as String?;
-    // NICHT frage.richtigeAntwort: das ist eine beliebige der gleich guten
-    // Anordnungen. Gezeigt wird die, die innerhalb von Gleichstands-Gruppen
-    // die Reihenfolge des Spielers übernimmt — sonst stünde über einer
-    // Reihenfolge, die genauso richtig ist wie die seine, "so wäre es
-    // richtig gewesen". Weil die Musterlösung so am Zug ausgerichtet ist,
-    // stimmt der Platz-für-Platz-Vergleich darunter wieder mit der
-    // Werte-Bewertung in _sortierPruefen überein.
-    final richtigeReihenfolge = SortierBewertung.musterloesung(
-        nutzerReihenfolge, (iso2) => werte[iso2]);
-    final anzahlRichtig = List.generate(richtigeReihenfolge.length,
-        (i) => nutzerReihenfolge.indexOf(richtigeReihenfolge[i]) == i)
-        .where((r) => r)
-        .length;
-
-    return Column(
-      children: [
-        Text(
-          kategorieLabel != null
-              ? t('Richtig (nach {kategorie}, größte zuerst):', {'kategorie': kategorieLabel})
-              : t('Richtige Reihenfolge:'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 12),
-        for (int i = 0; i < richtigeReihenfolge.length; i++)
-          _ErgebnisZeile(
-            rang: i + 1,
-            iso2: richtigeReihenfolge[i],
-            wert: werte[richtigeReihenfolge[i]],
-            einheit: einheit,
-            warRichtig: nutzerReihenfolge.indexOf(richtigeReihenfolge[i]) == i,
-            nutzerPlatz: nutzerReihenfolge.indexOf(richtigeReihenfolge[i]) + 1,
-          ),
-        const SizedBox(height: 8),
-        Text(
-          anzahlRichtig == richtigeReihenfolge.length
-              ? t('✅ Perfekte Reihenfolge!')
-              : t('{a} von {b} richtig sortiert', {
-                  'a': '$anzahlRichtig',
-                  'b': '${richtigeReihenfolge.length}',
-                }),
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: anzahlRichtig == richtigeReihenfolge.length
-                ? const Color(0xFF4A9E4A)
-                : const Color(0xFFD94040),
-          ),
-        ),
-        const SizedBox(height: 16),
-        _WeiterButton(onTap: onWeiter),
-      ],
-    );
-  }
+  State<_SortierAufloesung> createState() => _SortierAufloesungState();
 }
 
-class _ErgebnisZeile extends StatelessWidget {
-  final int rang;
-  final String iso2;
-  final double? wert;
-  final String einheit;
-  final bool warRichtig;
-  final int nutzerPlatz;
+class _SortierAufloesungState extends State<_SortierAufloesung>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl =
+      AnimationController(vsync: this, duration: _kSortierAufloesungDauer)
+        ..forward();
 
-  const _ErgebnisZeile({
-    required this.rang,
-    required this.iso2,
-    required this.wert,
-    required this.einheit,
-    required this.warRichtig,
-    required this.nutzerPlatz,
-  });
+  late final Animation<double> _fahrt = CurvedAnimation(
+      parent: _ctrl,
+      curve: const Interval(0, _kSortierFahrtAnteil,
+          curve: Curves.easeInOutCubic));
+  late final Animation<double> _einblenden = CurvedAnimation(
+      parent: _ctrl,
+      curve: const Interval(_kSortierFahrtAnteil, 1, curve: Curves.easeOut));
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final co = _countryByIso2(iso2);
-    return Container(
-      height: 56,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: warRichtig ? const Color(0xFFD4EDD4) : const Color(0xFFEDD4D4),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Text('$rang.', style: const TextStyle(
-              fontWeight: FontWeight.w700, color: Color(0xFF666666))),
-          const SizedBox(width: 10),
-          FlaggenWidget(countryCode: iso2, width: 36, height: 24, borderRadius: 4),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              co?.name ?? iso2,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    final frage = widget.frage;
+    final nutzer = widget.nutzerReihenfolge;
+    final werte = _StationQuizScreenState._sortierWerte(frage);
+    final einheit = frage.meta['einheit'] as String? ?? '';
+    final ziel = SortierBewertung.musterloesung(nutzer, (iso2) => werte[iso2]);
+
+    // Weit fahrende Karten zuletzt gezeichnet, also obenauf: Sie kreuzen die
+    // anderen, und eine Karte, die unter ihren Nachbarn hindurchtaucht, ist
+    // auf dem Weg nicht zu verfolgen.
+    final zeichenFolge = List.of(nutzer)
+      ..sort((a, b) => (ziel.indexOf(a) - nutzer.indexOf(a))
+          .abs()
+          .compareTo((ziel.indexOf(b) - nutzer.indexOf(b)).abs()));
+
+    Widget karte(String iso2, double f, double e) {
+      final von = nutzer.indexOf(iso2);
+      final nach = ziel.indexOf(iso2);
+      return Positioned(
+        key: ValueKey(iso2),
+        left: 0,
+        right: 0,
+        top: (von + (nach - von) * f) * _kSortierZeile,
+        child: _SortierKarte(
+          iso2: iso2,
+          // Die Nummer gehört zum Platz, nicht zum Land: Die alte blendet in
+          // der ersten Hälfte der Fahrt aus, die neue in der zweiten ein.
+          nummer: von == nach
+              ? _sortierNummer(nach + 1)
+              : Opacity(
+                  opacity: (f - 0.5).abs() * 2,
+                  child: _sortierNummer((f < 0.5 ? von : nach) + 1)),
+          aufgeloest: e,
+          warRichtig: von == nach,
+          wert: werte[iso2],
+          einheit: einheit,
+          nutzerPlatz: von + 1,
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        _SortierKopf(frage: frage),
+        AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, _) => SizedBox(
+            height: nutzer.length * _kSortierZeile,
+            child: Stack(
+              children: [
+                for (final iso2 in zeichenFolge)
+                  karte(iso2, _fahrt.value, _einblenden.value),
+              ],
             ),
           ),
-          if (wert != null)
-            Text(
-              _formatGrosswert(wert!, einheit),
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF555555)),
-            ),
-          // HAKEN UND KREUZ SIND RAUS. Die Zeile ist ohnehin ganzflächig grün
-          // oder rot hinterlegt — das Symbol daneben sagte dasselbe ein
-          // zweites Mal und drängte sich vor den Wert. Dieselbe Entscheidung
-          // wie bei der Auflösung in Higher or Lower.
-          //
-          // Der Hinweis auf den tatsächlich getippten Platz bleibt: Er trägt
-          // eine Auskunft, die die Farbe nicht gibt.
-          if (!warRichtig) ...[
-            const SizedBox(width: 8),
-            Text(t('(Platz {n})', {'n': '$nutzerPlatz'}),
-                style: const TextStyle(fontSize: 10, color: Color(0xFF888888))),
-          ],
-        ],
-      ),
+        ),
+        const SizedBox(height: 16),
+        // Gesperrt, solange die Karten fahren — sonst ginge es weiter, bevor
+        // man gesehen hat, wohin.
+        AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, child) =>
+              IgnorePointer(ignoring: !_ctrl.isCompleted, child: child),
+          child: _WeiterButton(onTap: widget.onWeiter),
+        ),
+      ],
     );
   }
 }
@@ -3688,7 +3798,6 @@ class _RankingAufloesung extends StatelessWidget {
   Widget build(BuildContext context) {
     final wert = (frage.meta['wert'] as num?)?.toDouble();
     final einheit = frage.meta['einheit'] as String? ?? '';
-    final emoji = frage.meta['emoji'] as String? ?? '';
     final punkte = rankingPunkte(abweichung);
 
     return Container(
@@ -3731,7 +3840,11 @@ class _RankingAufloesung extends StatelessWidget {
               // Einheit und kürzt große Zahlen sprachrichtig ("1.4B" statt
               // "1,4 Mrd."). Meine erste Fassung hatte beides hartcodiert
               // deutsch.
-              '$emoji  ${_formatGrosswert(wert, einheit)}',
+              //
+              // OHNE Kategorie-Emoji: Im Lernpfad bleibt die Auflösung
+              // schlicht. Die Emojis gehören zu den Tages-Challenges und
+              // stehen dort weiter (RankingCategory.emoji).
+              _formatGrosswert(wert, einheit),
               textAlign: TextAlign.center,
               style: const TextStyle(
                   fontSize: 14,

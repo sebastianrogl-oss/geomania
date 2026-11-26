@@ -1,16 +1,47 @@
-
 import 'package:flutter/material.dart';
 
 import '../data/country_rankings.dart';
 import '../l10n/uebersetzungen.dart';
+import '../services/abzeichen_service.dart';
+import '../services/challenge_ergebnis_service.dart';
+import '../services/challenge_panel_signal.dart';
+import '../services/challenge_rekord_service.dart';
+import '../services/daily_challenge.dart';
+import '../services/daily_resume_service.dart';
 import '../services/geo_umrisse.dart';
 import '../services/knopf_rueckmeldung.dart';
+import '../services/rangliste_service.dart';
 import '../services/regler_rastung.dart';
 import '../services/size_it_up.dart';
+import '../services/size_it_up_tagespaare.dart';
 import '../theme/app_theme.dart';
 import '../theme/systemrand.dart';
+import '../widgets/abzeichen_popup.dart';
+import '../widgets/app_knopf.dart';
+import '../widgets/challenge_fertig_button.dart';
+import '../widgets/ergebnis_karten.dart';
+import '../widgets/flaggen_widget.dart' show zeigeFlagge;
+import '../widgets/rangliste_ergebnis_karte.dart';
 import '../widgets/schaetz_balken.dart';
+import '../widgets/schaetz_ergebnis.dart';
 import '../widgets/size_it_up_buehne.dart';
+import '../widgets/spiel_erklaerung.dart';
+
+// ── Kennungen ────────────────────────────────────────────────────────────────
+
+/// Die ID der Tages-Challenge (Erledigt-Marke, Rekord, Serie, Zwischenstand).
+const String kSizeItUpId = 'size_it_up';
+
+/// Die ID in der Tagesrangliste (ranglisten/{id}/{tag}/{uid}). Eigene
+/// Schreibweise wie bei den anderen ('schaetzen', 'higherlower', 'ranking').
+const String kSizeItUpRanglisteId = 'sizeitup';
+
+/// Die Farbe der Challenge — dieselbe, die vorher das Portfolio trug, damit
+/// die Übersicht ihr Farbbild behält.
+const Color kSizeItUpFarbe = Color(0xFF4A90D9);
+
+/// Höchstpunktzahl einer Runde: fünf Paare zu je 100.
+const int _kMaxPunkte = kSizeItUpRunden * kMaxPunkteProRunde;
 
 // ── Maße ─────────────────────────────────────────────────────────────────────
 //
@@ -20,83 +51,103 @@ import '../widgets/size_it_up_buehne.dart';
 const double _kSeitenrand = 16;
 
 /// Die Bühne bekommt, was übrig bleibt — über [Expanded], nicht über einen
-/// Anteil der Bildschirmhöhe.
-///
-/// Ein fester Anteil (0,40) stand hier zuerst und lief auf einem 320×568-Gerät
-/// um 52 Pixel über: Frage, Faktor-Pille, Regler, Auflösung und Knopf brauchen
-/// zusammen mehr, als ein Sechstel-Rest hergibt, und bei großer Schriftskala
-/// erst recht. Mit [Expanded] passt die Spalte immer, und die Bühne nimmt
-/// genau den Platz, der nicht gebraucht wird.
+/// Anteil der Bildschirmhöhe. Ein fester Anteil lief auf 320×568 über.
 const double _kAbstandBuehneRegler = 16;
 const double _kAbstandReglerKnopf = 14;
 
-/// Seitenverhältnis der Bühne (Breite zu Höhe).
-///
-/// NICHT frei gewählt, sondern an gerenderten Bildern abgelesen.
-///
-/// Die Bühne muss Platz für B am oberen Anschlag reservieren — dort ist B das
-/// 2,24-fache von A's Kantenlänge (Wurzel aus 5). Bei einer typischen Runde
-/// (Verhältnis nahe 1) bleibt dieser Platz leer, und je höher die Bühne ist,
-/// desto mehr davon ist tote Fläche ÜBER den beiden Ländern: Der erste
-/// Entwurf mit 1,18 zeigte zwei Umrisse, die unten in einer großen leeren
-/// Fläche klebten.
-///
-/// Flacher gewählt verschiebt sich die Reserve nach rechts statt nach oben,
-/// und die Spalte bekommt den Rest. Die Umrisse werden dadurch etwas kleiner
-/// (die Höhe begrenzt jetzt statt der Breite), stehen aber in einer Fläche,
-/// die sie auch füllen.
-const double _kBuehneSeitenverhaeltnis = 1.45;
-
-/// Kleinste Höhe, bei der die Bühne noch spielbar ist.
-///
-/// Darunter sind die Umrisse zu klein, um Flächen zu vergleichen — und genau
-/// das ist das Spiel. Gerendert bei 320×568 und Schriftskala 1,5 schrumpfte
-/// die Bühne auf einen 40 Pixel hohen Streifen zusammen, auf dem die beiden
-/// Länder nur noch grüne Flecken waren: Die Spalte verteilte ihren Platz, und
-/// die Bühne war das einzige Kind, das nachgeben konnte.
-///
-/// Jetzt gibt sie nicht mehr nach. Passt die Spalte dadurch nicht mehr auf
-/// den Schirm, scrollt sie — lieber scrollen als ein unspielbares Bild.
+/// Kleinste Höhe, bei der die Bühne noch spielbar ist. Darunter scrollt die
+/// Spalte, statt die Bühne zu einem Streifen zu quetschen.
 const double _kBuehneMindestHoehe = 190;
 
 /// Höhe des Auflösungs-Bereichs — RESERVIERT, auch bevor es etwas aufzulösen
-/// gibt.
+/// gibt. Erschiene sie erst beim Bestätigen, schrumpfte die Bühne genau in
+/// dem Moment, in dem der Spieler auf die Auflösung schaut.
 ///
-/// Erschiene die Auflösung erst beim Bestätigen, schrumpfte die Bühne in
-/// demselben Moment um ihre Höhe — und mit ihr Land A. Genau das darf nicht
-/// passieren: A steht fest, das ist die Mechanik. Der Platz ist deshalb von
-/// Anfang an da und bleibt leer.
-///
-/// Wächst mit der Schriftskala mit, weil der Inhalt zwei Textzeilen und eine
-/// große Zahl ist. 66 reichten dafür nicht ganz (13 Pixel Überlauf,
-/// nachgemessen) — und weil die genaue Zeilenhöhe von der Schrift abhängt,
-/// steht in dem Kasten zusätzlich ein FittedBox: Was trotzdem nicht passt,
-/// wird kleiner gezeichnet statt überzulaufen.
+/// 78: Punkte und darunter EINE Zeile ("Deine Wahl" und "Richtig"
+/// nebeneinander). Mit den beiden Angaben untereinander waren es 100.
 double _aufloesungsHoehe(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(78);
 
-/// Size It Up — Phase 1: eine einzelne, spielbare Runde.
+// ── Ergebnis einer Runde ─────────────────────────────────────────────────────
+
+class _RundenErgebnis {
+  final String isoA;
+  final String isoB;
+  final double echt;
+  final double tipp;
+  final int punkte;
+
+  const _RundenErgebnis({
+    required this.isoA,
+    required this.isoB,
+    required this.echt,
+    required this.tipp,
+    required this.punkte,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'a': isoA,
+        'b': isoB,
+        'echt': echt,
+        'tipp': tipp,
+        'punkte': punkte,
+      };
+
+  static _RundenErgebnis fromJson(Map<String, dynamic> j) => _RundenErgebnis(
+        isoA: j['a'] as String,
+        isoB: j['b'] as String,
+        echt: (j['echt'] as num).toDouble(),
+        tipp: (j['tipp'] as num).toDouble(),
+        punkte: j['punkte'] as int,
+      );
+}
+
+CountryRanking? _land(String iso2) {
+  for (final c in countryRankings) {
+    if (c.iso2 == iso2) return c;
+  }
+  return null;
+}
+
+// ── Screen ───────────────────────────────────────────────────────────────────
+
+/// Size It Up — die Tages-Challenge.
 ///
 /// ══ DAS SPIEL ══════════════════════════════════════════════════════════════
 ///
-/// Links steht Land A in fester Größe, rechts Land B. Der Regler bestimmt, wie
-/// groß B im Vergleich zu A gezeichnet wird; der Spieler stellt ein, wie groß
-/// er B für WIRKLICH hält. Nach dem Bestätigen fährt B auf seine wahre Größe,
-/// und der Tipp bleibt als gedämpfter Umriss stehen.
+/// Links steht Land A, rechts Land B. Der Regler bestimmt, wie groß B im
+/// Vergleich zu A gezeichnet wird; der Spieler stellt ein, wie groß er B für
+/// WIRKLICH hält. Beide teilen sich die Bühne — wächst B, rückt A optisch
+/// zurück —, ihr Flächenverhältnis ist aber immer genau der Reglerwert. Nach
+/// dem Bestätigen fährt B auf seine wahre Größe, und der Tipp bleibt als
+/// gedämpfter Umriss stehen.
 ///
-/// ══ WAS HIER NOCH FEHLT ════════════════════════════════════════════════════
+/// ══ DIE TAGESRUNDE ═════════════════════════════════════════════════════════
 ///
-/// Alles Drumherum: tägliche Paarauswahl, fünf Runden, Ergebniskarten,
-/// Streak, Rangliste. Diese Fassung spielt eine feste Liste von Übungspaaren
-/// durch ([kUebungsPaare]) und zählt dabei nichts mit — genug, um das Gefühl
-/// von Regler und Auflösung zu beurteilen, bevor das Gerüst darum herum
-/// gebaut wird.
+/// Fünf Paare, für alle Spieler dieselben ([sizeItUpTagespaare]). Punkte wie
+/// beim großen Schätzen (bis 100 je Paar), Rekord, Serie, Tagesrangliste und
+/// Abzeichen laufen über dieselben Dienste wie bei den anderen Challenges.
+/// Wer mittendrin aufhört, macht beim nächsten Öffnen dort weiter.
 class SizeItUpScreen extends StatefulWidget {
-  /// Die Paare, die durchgespielt werden. Die Voreinstellung ist die
-  /// ausgesuchte Übungsliste; ein Test kann eigene übergeben.
-  final List<LaenderPaar> paare;
+  /// Zeigt nur das heute schon erspielte Ergebnis, ohne neue Runde — für
+  /// "Ergebnis ansehen" im Start-Screen.
+  final bool nurAnsicht;
 
-  const SizeItUpScreen({super.key, this.paare = kUebungsPaare});
+  /// NUR FÜR TESTS: feste Paare statt der Tagespaare. Mit eigenen Paaren
+  /// wird nichts gespeichert — kein Zwischenstand, kein Ergebnis, keine
+  /// Rangliste.
+  final List<LaenderPaar>? paare;
+
+  /// Wo der Regler beim Öffnen steht. Im Spiel immer ×1; ein Bildtest stellt
+  /// damit ein bestimmtes Verhältnis ein, ohne den Regler ziehen zu müssen.
+  final double startVerhaeltnis;
+
+  const SizeItUpScreen({
+    super.key,
+    this.nurAnsicht = false,
+    this.paare,
+    this.startVerhaeltnis = 1,
+  });
 
   @override
   State<SizeItUpScreen> createState() => _SizeItUpScreenState();
@@ -107,50 +158,43 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
   final _skala = verhaeltnisSkala();
   final _rastung = ReglerRastung();
 
+  late final List<LaenderPaar> _paare =
+      widget.paare ?? sizeItUpTagespaare(DateTime.now());
+
+  /// Echte Tagesrunde — oder ein Test mit festen Paaren, der nichts speichert.
+  bool get _echt => widget.paare == null;
+
   Map<String, List<List<Offset>>>? _ringe;
 
   /// Reglerstellung als Anteil 0..1 — nicht als Verhältnis, weil die
-  /// Auflösungs-Fahrt auf der POSITION laufen muss: Zwischen ×0,5 und ×4 ist
-  /// der halbe Regler, zwischen ×4 und ×8 nur ein Sechstel. Auf dem Wert
-  /// interpoliert sähe die Fahrt in der unteren Hälfte wie ein Sprung aus.
-  double _anteil = 0.5;
+  /// Auflösungs-Fahrt auf der POSITION laufen muss.
+  late double _anteil = _skala.positionVon(widget.startVerhaeltnis);
 
+  int _idx = 0;
   bool _bestaetigt = false;
   double? _tippAnteil;
   int _punkte = 0;
-
-  /// Welches Paar aus [SizeItUpScreen.paare] gerade dran ist.
-  int _paarIndex = 0;
+  int _gesamt = 0;
+  bool _fertig = false;
+  bool _neuerRekord = false;
+  final List<_RundenErgebnis> _ergebnisse = [];
 
   late final AnimationController _fahrt;
   Animation<double>? _fahrtAnim;
 
-  LaenderPaar get _paar => widget.paare[_paarIndex];
-
-  CountryRanking? _land(String iso2) =>
-      countryRankings.cast<CountryRanking?>().firstWhere(
-            (c) => c?.iso2 == iso2,
-            orElse: () => null,
-          );
-
-  CountryRanking? get _landA => _land(_paar.$1);
-  CountryRanking? get _landB => _land(_paar.$2);
-
-  /// Das wahre Flächenverhältnis B:A aus dem Datensatz.
-  double get _echtesVerhaeltnis {
-    final a = _landA?.area ?? 0;
-    final b = _landB?.area ?? 0;
-    if (a <= 0 || b <= 0) return 1;
-    return b / a;
-  }
-
+  LaenderPaar get _paar => _paare[_idx];
+  double get _echtesVerhaeltnis => paarVerhaeltnis(_paar);
   double get _verhaeltnis => _skala.wertAn(_anteil);
 
   @override
   void initState() {
     super.initState();
     _fahrt = AnimationController(vsync: this, duration: kFahrtDauer);
-    _laden();
+    if (widget.nurAnsicht) {
+      _ladeHeutigesErgebnis();
+    } else {
+      _ladeZwischenstand().then((_) => _ladeUmrisse());
+    }
   }
 
   @override
@@ -159,27 +203,98 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
     super.dispose();
   }
 
-  Future<void> _laden() async {
+  // ── Laden und Speichern ─────────────────────────────────────────────────
+
+  Future<void> _ladeHeutigesErgebnis() async {
+    final heute =
+        await ChallengeRekordService.getHeutigePunkte(kSizeItUpId) ?? 0;
+    final detail = await ChallengeErgebnisService.laden(kSizeItUpId);
+    final roh = (detail?['ergebnisse'] as List<dynamic>?) ?? [];
+    if (!mounted) return;
+    setState(() {
+      _gesamt = heute;
+      _ergebnisse
+        ..clear()
+        ..addAll(roh.map(
+            (e) => _RundenErgebnis.fromJson(e as Map<String, dynamic>)));
+      _fertig = true;
+    });
+  }
+
+  Future<void> _ladeZwischenstand() async {
+    if (!_echt) return;
+    final stand = await DailyResumeService.laden(kSizeItUpId);
+    if (stand == null) return;
+    final idx = stand['idx'] as int? ?? 0;
+    if (idx <= 0 || idx >= _paare.length) return;
+    final roh = (stand['ergebnisse'] as List<dynamic>?) ?? [];
+    if (!mounted) return;
+    setState(() {
+      _idx = idx;
+      _gesamt = stand['gesamt'] as int? ?? 0;
+      _ergebnisse
+        ..clear()
+        ..addAll(roh.map(
+            (e) => _RundenErgebnis.fromJson(e as Map<String, dynamic>)));
+    });
+  }
+
+  Future<void> _ladeUmrisse() async {
     final ringe = await ladeGeoRinge();
     // ERST DAS AKTUELLE PAAR, dann der Rest: Die feineren Einzeldateien sind
-    // zusammen einige Megabyte, und auf das erste Bild soll niemand warten,
-    // bis auch das zwölfte Paar geladen ist. Für ein Spiel, dessen ganze
-    // Aussage in der Fläche liegt, ist die gröbere Weltkarte zu grob —
-    // deshalb überhaupt der zweite Schritt.
+    // zusammen einige Megabyte, und auf das erste Bild soll niemand warten.
     await ladeFeineUmrisse(ringe, [_paar.$1, _paar.$2]);
     if (!mounted) return;
     setState(() => _ringe = ringe);
-
-    final rest = widget.paare
+    final rest = _paare
         .expand((p) => [p.$1, p.$2])
         .toSet()
         .difference({_paar.$1, _paar.$2});
     if (rest.isEmpty) return;
     await ladeFeineUmrisse(ringe, rest);
-    // Neu zeichnen, damit ein schon sichtbares Paar den feineren Umriss
-    // bekommt, falls es inzwischen gewechselt wurde.
     if (mounted) setState(() {});
   }
+
+  Future<void> _zwischenstandSpeichern() async {
+    if (!_echt) return;
+    await DailyResumeService.speichern(kSizeItUpId, {
+      'idx': _idx,
+      'gesamt': _gesamt,
+      'ergebnisse': _ergebnisse.map((e) => e.toJson()).toList(),
+    });
+  }
+
+  /// Die Runde ist zu Ende — dieselbe Reihenfolge wie beim großen Schätzen:
+  /// erst alles speichern, dann die Abzeichen, dann das Ergebnis.
+  Future<void> _abschliessen() async {
+    if (_echt) {
+      _neuerRekord =
+          await ChallengeRekordService.setzeFallsBesser(kSizeItUpId, _gesamt);
+      await ChallengeRekordService.speichereHeutigePunkte(kSizeItUpId, _gesamt);
+      await ChallengeRekordService.summeErhoehen(
+          kSizeItUpId, _gesamt.toDouble());
+      await RanglisteService.ergebnisSpeichernMitBereinigung(
+        challengeId: kSizeItUpRanglisteId,
+        wert: _gesamt,
+      );
+      await DailyChallenge.markDone(kSizeItUpId);
+      await DailyResumeService.loeschen(kSizeItUpId);
+      await ChallengeErgebnisService.speichern(kSizeItUpId, {
+        'ergebnisse': _ergebnisse.map((e) => e.toJson()).toList(),
+      });
+      final neueAbzeichen = await AbzeichenService.pruefeNachChallengeAbschluss(
+        heutePerfekt: _gesamt >= _kMaxPunkte,
+        neuerRekordHeute: _neuerRekord,
+      );
+      if (mounted && neueAbzeichen.isNotEmpty) {
+        await AbzeichenPopup.zeigen(context, neueAbzeichen);
+      }
+    }
+    if (!mounted) return;
+    setState(() => _fertig = true);
+  }
+
+  // ── Spiel ───────────────────────────────────────────────────────────────
 
   void _ziehen(double anteil) {
     if (_bestaetigt) return;
@@ -192,26 +307,37 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
     knopfRueckmeldung();
     final tipp = _verhaeltnis;
     final echt = _echtesVerhaeltnis;
-    final zielAnteil = _skala.positionVon(echt);
+    final punkte = punkteFuer(tipp, echt);
     setState(() {
       _bestaetigt = true;
       _tippAnteil = _anteil;
-      _punkte = punkteFuer(tipp, echt);
+      _punkte = punkte;
+      _gesamt += punkte;
+      _ergebnisse.add(_RundenErgebnis(
+        isoA: _paar.$1,
+        isoB: _paar.$2,
+        echt: echt,
+        tipp: tipp,
+        punkte: punkte,
+      ));
     });
-    _fahrtAnim = Tween<double>(begin: _anteil, end: zielAnteil)
+    _fahrtAnim = Tween<double>(begin: _anteil, end: _skala.positionVon(echt))
         .animate(CurvedAnimation(parent: _fahrt, curve: kFahrtKurve))
       ..addListener(() => setState(() => _anteil = _fahrtAnim!.value));
     _fahrt.forward(from: 0);
   }
 
-  void _naechstesPaar() {
+  Future<void> _weiter() async {
     knopfRueckmeldung();
+    if (_idx + 1 >= _paare.length) {
+      await _abschliessen();
+      return;
+    }
     _fahrt.stop();
     _fahrtAnim = null;
     _rastung.ruecksetzen();
     setState(() {
-      // Rundherum, damit sich die Liste beliebig oft durchspielen lässt.
-      _paarIndex = (_paarIndex + 1) % widget.paare.length;
+      _idx++;
       _bestaetigt = false;
       _tippAnteil = null;
       _punkte = 0;
@@ -219,125 +345,166 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
       // die vorige Antwort ein Anhaltspunkt für die nächste.
       _anteil = 0.5;
     });
+    _zwischenstandSpeichern();
   }
+
+  // ── Aufbau ──────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final a = _landA, b = _landB;
-    final ringe = _ringe;
     return Scaffold(
       backgroundColor: kHintergrund,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1B3A2D),
-        foregroundColor: Colors.white,
+        backgroundColor: kHintergrund,
         elevation: 0,
-        title: const Text('Size It Up',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-        actions: [
-          // Zähler statt Fortschrittsbalken: Hier wird nichts abgeschlossen,
-          // die Liste läuft im Kreis. Er sagt nur, wo man gerade ist — damit
-          // sich ein auffälliges Paar beim Berichten benennen lässt.
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: Text(
-                '${_paarIndex + 1} / ${widget.paare.length}',
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white70,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF1A1A1A)),
+          onPressed: () => ChallengePanelSignal.zurueckZumPanel(context),
+        ),
+        // Wie beim großen Schätzen: während der Runde nur die Punktzahl, auf
+        // dem Ergebnis-Schirm der Spielname.
+        title: _fertig
+            ? const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Size It Up',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: Color(0xFF1A1A1A),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
+              )
+            : (_gesamt > 0
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      t('{n} Pkt.', {'n': '$_gesamt'}),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Color(0xFF1A1A1A),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  )
+                : null),
+        centerTitle: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: ErklaerungButton(
+              titel: t('Size It Up — Spielregeln'),
+              farbe: kSizeItUpFarbe,
+              abschnitte: sizeItUpSpielregeln(),
             ),
           ),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: (ringe == null || a == null || b == null)
-            ? const Center(
-                child: CircularProgressIndicator(color: AppTheme.accentGreen))
-            : Padding(
-                padding: EdgeInsets.fromLTRB(_kSeitenrand, 12, _kSeitenrand,
-                    untererRand(context, 16)),
-                // Dasselbe Muster wie im Lernpfad-Quiz: Der Inhalt bekommt
-                // mindestens die Höhe des Fensters, der Spacer verteilt den
-                // Rest — und reicht die Höhe nicht, wird gescrollt statt
-                // gequetscht. SchaetzBalken ist darauf ausgelegt (er misst
-                // seine Breite an der eigenen RenderBox, nicht über einen
-                // LayoutBuilder, der unter IntrinsicHeight nicht funktioniert).
-                child: LayoutBuilder(
-                  builder: (context, grenzen) => SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints:
-                          BoxConstraints(minHeight: grenzen.maxHeight),
-                      child: IntrinsicHeight(
-                        child: Column(
-                          children: [
-                            _Frage(nameA: a.name, nameB: b.name),
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              width: double.infinity,
-                              height: (grenzen.maxWidth /
-                                      _kBuehneSeitenverhaeltnis)
-                                  .clamp(_kBuehneMindestHoehe, 340.0),
-                              child: SizeItUpBuehne(
-                                ringeA: ringe[a.iso2] ?? const [],
-                                ringeB: ringe[b.iso2] ?? const [],
-                                nameA: a.name,
-                                nameB: b.name,
-                                verhaeltnis: _verhaeltnis,
-                                tipp: _tippAnteil == null
-                                    ? null
-                                    : _skala.wertAn(_tippAnteil!),
-                              ),
-                            ),
-                            const Spacer(),
-                            const SizedBox(height: _kAbstandBuehneRegler),
-                            _VerhaeltnisAnzeige(
-                              verhaeltnis: _verhaeltnis,
-                              bestaetigt: _bestaetigt,
-                            ),
-                            const SizedBox(height: 10),
-                            SchaetzBalken(
-                              anteil: _anteil,
-                              marken: _marken(),
-                              onZiehen: _bestaetigt ? null : _ziehen,
-                              geraten: _tippAnteil,
-                              echt: _bestaetigt
-                                  ? _skala.positionVon(_echtesVerhaeltnis)
-                                  : null,
-                            ),
-                            SizedBox(
-                              height: _aufloesungsHoehe(context),
-                              child: _bestaetigt
-                                  ? FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: _Aufloesung(
-                                        punkte: _punkte,
-                                        tipp: _skala.wertAn(_tippAnteil ?? 0),
-                                        echt: _echtesVerhaeltnis,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                            const SizedBox(height: _kAbstandReglerKnopf),
-                            _Knopf(
-                              key: const ValueKey('size_it_up_knopf'),
-                      text: _bestaetigt
-                                  ? t('Nächstes Paar')
-                                  : t('Bestätigen'),
-                              onTap:
-                                  _bestaetigt ? _naechstesPaar : _bestaetigen,
-                            ),
-                          ],
+      body: _fertig ? _buildErgebnis() : _buildSpiel(context),
+    );
+  }
+
+  Widget _buildSpiel(BuildContext context) {
+    final a = _land(_paar.$1), b = _land(_paar.$2);
+    final ringe = _ringe;
+    if (ringe == null || a == null || b == null) {
+      return const Center(
+          child: CircularProgressIndicator(color: AppTheme.accentGreen));
+    }
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+            _kSeitenrand, 4, _kSeitenrand, untererRand(context, 16)),
+        // Dasselbe Muster wie im Lernpfad-Quiz: Der Inhalt bekommt
+        // mindestens die Höhe des Fensters, die Bühne den Rest — und reicht
+        // die Höhe nicht, wird gescrollt statt gequetscht.
+        child: LayoutBuilder(
+          builder: (context, grenzen) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: grenzen.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  children: [
+                    _Fortschritt(aktuell: _idx, gesamt: _paare.length),
+                    const SizedBox(height: 4),
+                    // DIE BÜHNE NIMMT DEN GANZEN FREIEN RAUM. Die Mindesthöhe
+                    // steckt im ConstrainedBox, damit sie sich auch bei
+                    // IntrinsicHeight meldet.
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                            minHeight: _kBuehneMindestHoehe),
+                        // VOLLE BILDSCHIRMBREITE: Bei breiten Paaren ist die
+                        // Breite die Grenze — jeder Pixel macht beide Umrisse
+                        // größer.
+                        child: OverflowBox(
+                          minWidth: grenzen.maxWidth + 2 * _kSeitenrand,
+                          maxWidth: grenzen.maxWidth + 2 * _kSeitenrand,
+                          child: SizeItUpBuehne(
+                            ringeA: ringe[a.iso2] ?? const [],
+                            ringeB: ringe[b.iso2] ?? const [],
+                            nameA: a.name,
+                            nameB: b.name,
+                            verhaeltnis: _verhaeltnis,
+                            tipp: _tippAnteil == null
+                                ? null
+                                : _skala.wertAn(_tippAnteil!),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: _kAbstandBuehneRegler),
+                    // Nach dem Bestätigen bleibt hier der TIPP stehen, nicht
+                    // die fahrende Wahrheit.
+                    _VerhaeltnisAnzeige(
+                      verhaeltnis: _tippAnteil == null
+                          ? _verhaeltnis
+                          : _skala.wertAn(_tippAnteil!),
+                      bestaetigt: _bestaetigt,
+                    ),
+                    const SizedBox(height: 10),
+                    SchaetzBalken(
+                      anteil: _anteil,
+                      marken: _marken(),
+                      onZiehen: _bestaetigt ? null : _ziehen,
+                      geraten: _tippAnteil,
+                      echt: _bestaetigt
+                          ? _skala.positionVon(_echtesVerhaeltnis)
+                          : null,
+                    ),
+                    SizedBox(
+                      height: _aufloesungsHoehe(context),
+                      child: _bestaetigt
+                          ? Center(
+                              child: SchaetzErgebnis(
+                                punkte: _punkte,
+                                richtig:
+                                    formatiereVerhaeltnis(_echtesVerhaeltnis),
+                                deinTipp: formatiereVerhaeltnis(
+                                    _skala.wertAn(_tippAnteil!)),
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(height: _kAbstandReglerKnopf),
+                    AppKnopf(
+                      key: const ValueKey('size_it_up_knopf'),
+                      text: !_bestaetigt
+                          ? t('Bestätigen')
+                          : _idx + 1 >= _paare.length
+                              ? t('Ergebnis anzeigen')
+                              : t('Weiter →'),
+                      onTap: _bestaetigt ? _weiter : _bestaetigen,
+                    ),
+                  ],
                 ),
               ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -347,38 +514,170 @@ class _SizeItUpScreenState extends State<SizeItUpScreen>
           BalkenMarke(_skala.positionVon(v), lang: true),
         for (final v in reglerMarkenKurz()) BalkenMarke(_skala.positionVon(v)),
       ];
+
+  // ── Ergebnis ────────────────────────────────────────────────────────────
+
+  Widget _buildErgebnis() {
+    return SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+            child: Column(
+              children: [
+                const SizedBox(height: 8),
+                RanglisteErgebnisKarte(
+                  challengeId: kSizeItUpRanglisteId,
+                  eigenerWert: _gesamt,
+                  punkteLabel: t('Gesamtpunktzahl'),
+                  farbe: kSizeItUpFarbe,
+                  punkteAnzeige: RichText(
+                    text: TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '$_gesamt',
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 30,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF1A1A1A),
+                          ),
+                        ),
+                        const TextSpan(
+                          text: ' / $_kMaxPunkte',
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFB0AEA8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Divider(color: Color(0xFFD0CEC8)),
+          ),
+          const SizedBox(height: 4),
+          // Der Verlauf als wischbarer Kartenstapel — dieselbe Bauform wie
+          // bei den anderen Tages-Challenges (siehe ergebnis_karten.dart).
+          Expanded(
+            child: _ergebnisse.isEmpty
+                ? const SizedBox.shrink()
+                : Builder(builder: (context) {
+                    final proKarte = wischZeilenProKarte(context,
+                        zeilenHoehe: 56, abzugOben: 230);
+                    final gruppen = <List<_RundenErgebnis>>[];
+                    for (var i = 0; i < _ergebnisse.length; i += proKarte) {
+                      gruppen.add(_ergebnisse.sublist(
+                          i,
+                          i + proKarte > _ergebnisse.length
+                              ? _ergebnisse.length
+                              : i + proKarte));
+                    }
+                    return WischKartenStapel(
+                      karten: [
+                        for (final gruppe in gruppen)
+                          (context, hoehe) => WischKarte(
+                                innenrand:
+                                    const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                                child: Column(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceEvenly,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    for (final e in gruppe)
+                                      _ErgebnisZeile(ergebnis: e),
+                                  ],
+                                ),
+                              ),
+                      ],
+                    );
+                  }),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: ChallengeFertigButton(
+              onTap: () => ChallengePanelSignal.zurueckZumPanel(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-// ── Die Frage über der Bühne ─────────────────────────────────────────────────
+/// Die Spielregeln — eine Funktion statt einer Konstante, weil die Texte
+/// durch t() laufen und die Sprache sich zur Laufzeit ändern kann. Auch vom
+/// Start-Screen genutzt.
+List<String> sizeItUpSpielregeln() => [
+      t('Du siehst zwei Länder nebeneinander. Links steht das Land, mit dem '
+          'verglichen wird, rechts das Land, dessen Größe du schätzt.'),
+      t('Zieh den Regler, bis das rechte Land so groß ist, wie du es im '
+          'Vergleich zum linken für richtig hältst — ×2 heißt doppelt so '
+          'groß, ×0,5 halb so groß.'),
+      t('Nach dem Bestätigen wächst oder schrumpft das Land auf seine echte '
+          'Fläche. Dein Tipp bleibt als Umriss stehen.'),
+      t('Je näher du am echten Verhältnis liegst, desto mehr Punkte gibt es — '
+          'bis zu 100 je Paar. Halb so groß statt doppelt so groß ist dabei '
+          'gleich weit daneben wie doppelt statt halb.'),
+      t('Jeden Tag gibt es fünf neue Paare, für alle Spieler dieselben.'),
+    ];
 
-class _Frage extends StatelessWidget {
-  final String nameA, nameB;
-  const _Frage({required this.nameA, required this.nameB});
+// ── Fortschritt ──────────────────────────────────────────────────────────────
+
+class _Fortschritt extends StatelessWidget {
+  final int aktuell;
+  final int gesamt;
+
+  const _Fortschritt({required this.aktuell, required this.gesamt});
 
   @override
-  Widget build(BuildContext context) => Text(
-        t('Wie groß ist {b} im Vergleich zu {a}?', {'a': nameA, 'b': nameB}),
-        textAlign: TextAlign.center,
-        // Drei Zeilen: Bei Schriftskala 1,5 und zwei langen Ländernamen
-        // ("Vereinigtes Königreich" gegen "Äquatorialguinea") reichen zwei
-        // nicht, und die Frage endete mit drei Punkten.
-        maxLines: 4,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontFamily: 'Poppins',
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF1A1A1A),
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          children: List.generate(gesamt, (i) {
+            final farbe = i < aktuell
+                ? const Color(0xFF4A9E4A)
+                : i == aktuell
+                    ? const Color(0xFF4A9E4A).withValues(alpha: 0.4)
+                    : const Color(0xFFD0D0CB);
+            return Expanded(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                height: 5,
+                decoration: BoxDecoration(
+                  color: farbe,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            );
+          }),
         ),
-      );
+        const SizedBox(height: 6),
+        Text(
+          t('Paar {a} von {b}', {'a': '${aktuell + 1}', 'b': '$gesamt'}),
+          style: const TextStyle(
+            color: Color(0xFF888888),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 // ── Der eingestellte Faktor ──────────────────────────────────────────────────
 
 /// Zeigt, was gerade eingestellt ist — nicht, was richtig wäre.
-///
-/// Als eigene Zeile über dem Regler statt als Beschriftung am Griff: Der Griff
-/// wandert, und eine mitwandernde Zahl wäre an den Rändern abgeschnitten.
 class _VerhaeltnisAnzeige extends StatelessWidget {
   final double verhaeltnis;
   final bool bestaetigt;
@@ -404,8 +703,7 @@ class _VerhaeltnisAnzeige extends StatelessWidget {
           fontSize: 20,
           fontWeight: FontWeight.w800,
           color: Color(0xFF1A1A1A),
-          // Ziffern in fester Breite: ohne das zappelt die Pille beim Ziehen,
-          // weil "1" schmaler ist als "8".
+          // Ziffern in fester Breite: ohne das zappelt die Pille beim Ziehen.
           fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
@@ -413,103 +711,85 @@ class _VerhaeltnisAnzeige extends StatelessWidget {
   }
 }
 
-// ── Auflösung ────────────────────────────────────────────────────────────────
+// ── Eine Zeile im Ergebnis ───────────────────────────────────────────────────
 
-class _Aufloesung extends StatelessWidget {
-  final int punkte;
-  final double tipp, echt;
+/// "🇫🇷 Frankreich zu 🇩🇪 Deutschland — Richtig ×1,54 · Deine Wahl ×1,2 — 72".
+///
+/// Gleich hoch wie die Zeilen beim großen Schätzen (rund 56 px), damit alle
+/// fünf Paare auf eine Karte passen.
+class _ErgebnisZeile extends StatelessWidget {
+  final _RundenErgebnis ergebnis;
 
-  const _Aufloesung({
-    required this.punkte,
-    required this.tipp,
-    required this.echt,
-  });
+  const _ErgebnisZeile({required this.ergebnis});
 
   Color get _farbe {
-    if (punkte >= 90) return const Color(0xFF4A9E4A);
-    if (punkte >= 70) return const Color(0xFF7CB342);
-    if (punkte >= 50) return const Color(0xFFF9A825);
-    if (punkte >= 30) return const Color(0xFFF57C00);
+    final p = ergebnis.punkte;
+    if (p >= 90) return const Color(0xFF4A9E4A);
+    if (p >= 70) return const Color(0xFF7CB342);
+    if (p >= 50) return const Color(0xFFF9A825);
+    if (p >= 30) return const Color(0xFFF57C00);
     return const Color(0xFFE53935);
   }
 
   @override
   Widget build(BuildContext context) {
-    final faktor = fehlerFaktor(tipp, echt);
-    // Unter 1,05 ist der Unterschied kleiner als die Reglerstufe — "um das
-    // 1,0-fache daneben" wäre eine seltsame Art, einen Treffer zu loben.
-    final text = faktor < 1.05
-        ? t('Genau getroffen — {echt}', {'echt': formatiereVerhaeltnis(echt)})
-        : t('Richtig wäre {echt} — du lagst um das {faktor}-fache daneben.', {
-            'echt': formatiereVerhaeltnis(echt),
-            'faktor': faktor.toStringAsFixed(1).replaceAll('.', ','),
-          });
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          t('{p} Punkte', {'p': '$punkte'}),
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            color: _farbe,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          style: const TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.textMid,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Knopf ────────────────────────────────────────────────────────────────────
-
-/// Der 3D-Knopf der App — Farbe, Radius, Rand und Schattenversatz wie in
-/// [ChallengeFertigButton], damit sich kein zweiter Knopf-Stil einschleicht.
-class _Knopf extends StatelessWidget {
-  final String text;
-  final VoidCallback onTap;
-
-  const _Knopf({super.key, required this.text, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: AppTheme.accentGreen,
-            borderRadius: BorderRadius.circular(50),
-            border: Border.all(color: const Color(0xFF1A1A1A), width: 2.5),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0xFF1A1A1A),
-                  offset: Offset(0, 4),
-                  blurRadius: 0),
-            ],
-          ),
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
+    final a = _land(ergebnis.isoA), b = _land(ergebnis.isoB);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      child: Row(
+        children: [
+          // B zuerst: B ist das geschätzte Land, A der Bezug.
+          zeigeFlagge(ergebnis.isoB, width: 30, height: 20, borderRadius: 3),
+          const SizedBox(width: 4),
+          zeigeFlagge(ergebnis.isoA, width: 22, height: 15, borderRadius: 2),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t('{b} zu {a}', {
+                    'b': b?.name ?? ergebnis.isoB,
+                    'a': a?.name ?? ergebnis.isoA,
+                  }),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF1A1A1A),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${t('Richtig:')} ${formatiereVerhaeltnis(ergebnis.echt)}'
+                    '  ·  ${t('Deine Wahl:')} '
+                    '${formatiereVerhaeltnis(ergebnis.tipp)}',
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: Color(0xFF888888),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      );
+          const SizedBox(width: 8),
+          Text(
+            '${ergebnis.punkte}',
+            style: TextStyle(
+              color: _farbe,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

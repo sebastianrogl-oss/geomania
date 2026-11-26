@@ -54,7 +54,7 @@ void main() {
 
     test('Vier Challenges an einem Tag ergeben ebenfalls EINE Feier', () async {
       await letzteAktivitaetVor(1, streakStand: 2);
-      for (final id in ['preis', 'higher_lower', 'ranking_game', 'portfolio']) {
+      for (final id in ['preis', 'higher_lower', 'ranking_game', 'size_it_up']) {
         await DailyChallenge.markDone(id);
       }
       expect(await DailyChallenge.offeneStreakFeier(), (2, 3));
@@ -63,7 +63,7 @@ void main() {
     });
 
     test('Alle vier Challenges hinterlassen ihn', () async {
-      for (final id in ['preis', 'higher_lower', 'ranking_game', 'portfolio']) {
+      for (final id in ['preis', 'higher_lower', 'ranking_game', 'size_it_up']) {
         SharedPreferences.setMockInitialValues({});
         await letzteAktivitaetVor(1, streakStand: 1);
         await DailyChallenge.markDone(id);

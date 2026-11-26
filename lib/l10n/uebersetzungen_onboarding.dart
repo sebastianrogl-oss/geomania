@@ -302,6 +302,9 @@ const Map<String, String> uebersetzungenOnboarding = {
   // die englische Fassung nicht länger als die deutsche.
   'Überspringen': 'Skip',
   'Los geht\'s': 'Let\'s go',
+  // Mit Pfeil: der Knopf im Anzeigename-Screen (anzeigename_screen.dart).
+  // Stand bis zum Entfernen des Portfolios in dessen Übersetzungen.
+  'Los geht\'s →': 'Let\'s go →',
 
   '195 Länder entdecken': 'Discover 195 countries',
   'Flaggen, Hauptstädte, Umrisse, Zahlen — die ganze Welt in kleinen Portionen.':

@@ -201,7 +201,7 @@ class _KategorieSeite extends StatelessWidget {
     ('preis', 'Das große Schätzen'),
     ('higher_lower', 'Higher or Lower'),
     ('ranking_game', 'Ranking Game'),
-    ('portfolio', 'Portfolio'),
+    ('size_it_up', 'Size It Up'),
   ];
 
   static const _gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(

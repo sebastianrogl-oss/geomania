@@ -52,7 +52,6 @@ class RanglisteService {
   static Future<void> ergebnisSpeichern({
     required String challengeId,
     required num wert,
-    num? zusatzWert,
   }) async {
     final uid = AuthService.uid;
     final name = AuthService.anzeigename;
@@ -66,25 +65,12 @@ class RanglisteService {
 
     try {
       final snap = await ref.get();
-      final altData = snap.data();
-      final alt = snap.exists ? (altData?['punkte'] as num? ?? 0) : null;
-      // Migrations-Fall: ein bereits gespeichertes Dokument, das VOR der
-      // Umstellung von 'punkte' auf die Prozent-Rendite (Portfolio) erstellt
-      // wurde, hat keinen 'zusatzWert' und trägt noch den alten, viel
-      // größeren Dollar-Betrag als 'punkte'. Ein 'wert > alt'-Vergleich
-      // (Prozent gegen Dollar) würde dann NIE zutreffen, sodass die
-      // Rangliste dauerhaft auf dem alten, falsch skalierten Wert hängen
-      // bliebe. Erkennbar daran, dass der neue Aufruf einen zusatzWert
-      // mitliefert, das gespeicherte Dokument aber keinen hat — dann einmalig
-      // unabhängig vom Wertevergleich überschreiben.
-      final legacyOhneZusatzWert =
-          snap.exists && zusatzWert != null && altData?['zusatzWert'] == null;
-      if (alt == null || wert > alt || legacyOhneZusatzWert) {
+      final alt = snap.exists ? (snap.data()?['punkte'] as num? ?? 0) : null;
+      if (alt == null || wert > alt) {
         await ref.set({
           'uid': uid,
           'anzeigename': name ?? 'Spieler',
           'punkte': wert,
-          if (zusatzWert != null) 'zusatzWert': zusatzWert,
           'profilbild': await ProfilbildService.getProfilbild(),
           'topAbzeichen': await _topAbzeichen(),
           'erstelltAm': FieldValue.serverTimestamp(),
@@ -108,12 +94,10 @@ class RanglisteService {
   static Future<void> ergebnisSpeichernMitBereinigung({
     required String challengeId,
     required num wert,
-    num? zusatzWert,
   }) async {
     await ergebnisSpeichern(
       challengeId: challengeId,
       wert: wert,
-      zusatzWert: zusatzWert,
     );
 
     final vorFuenfzehnTagen = DateTime.now().subtract(const Duration(days: 15));
@@ -162,8 +146,8 @@ class RanglisteService {
         // dem QueryDocumentSnapshot selbst zugreifen: Firestore wirft bei
         // Snapshot[] einen StateError für fehlende Felder, eine Map gibt bei
         // einem fehlenden Key dagegen einfach null zurück — wichtig, da
-        // ältere Einträge (vor Einführung von 'profilbild'/'zusatzWert')
-        // diese Felder noch nicht haben.
+        // ältere Einträge (vor Einführung von 'profilbild') dieses Feld noch
+        // nicht haben.
         final d = e.value.data();
         return RanglistenEintrag(
           rang: raenge[e.key],
@@ -173,7 +157,6 @@ class RanglisteService {
           istIch: _istIch(d['uid']),
           topAbzeichen: d['topAbzeichen'] as String?,
           profilbildPfad: d['profilbild'] as String?,
-          zusatzWert: d['zusatzWert'] as num?,
         );
       }).toList();
     } catch (e) {
@@ -227,9 +210,9 @@ class RanglisteService {
   }
 
   // Aktualisiert das Profilbild sofort im Spieler-Dokument. Bereits
-  // hochgeladene Ranglisten-/Alltime-Einträge werden erst beim nächsten
-  // Ergebnis-Upload nachgezogen (ergebnisSpeichern / portfolioKapitalSpeichern
-  // lesen das Profilbild bei jedem Aufruf frisch aus SharedPreferences).
+  // hochgeladene Ranglisten-Einträge werden erst beim nächsten Ergebnis-
+  // Upload nachgezogen (ergebnisSpeichern liest das Profilbild bei jedem
+  // Aufruf frisch aus SharedPreferences).
   static Future<void> profilbildAktualisieren(String pfad) async {
     final uid = AuthService.uid;
     if (uid == null) return;
@@ -239,92 +222,6 @@ class RanglisteService {
       }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Profilbild aktualisieren Fehler: $e');
-    }
-  }
-
-  // Portfolio Alltime (Gesamtkapital)
-  static Future<void> portfolioKapitalSpeichern(num kapital) async {
-    final uid = AuthService.uid;
-    final name = AuthService.anzeigename;
-    if (uid == null) return;
-    try {
-      final profilbild = await ProfilbildService.getProfilbild();
-      await _db.collection('portfolio_alltime').doc(uid).set({
-        'uid': uid,
-        'anzeigename': name ?? 'Spieler',
-        'kapital': kapital,
-        'profilbild': profilbild,
-        'topAbzeichen': await _topAbzeichen(),
-        'aktualisiertAm': FieldValue.serverTimestamp(),
-      });
-      // Auch im Spieler-Dokument
-      await _db.collection('spieler').doc(uid).update({
-        'portfolioKapital': kapital,
-        'profilbild': profilbild,
-      });
-    } catch (e) {
-      debugPrint('Portfolio Kapital speichern Fehler: $e');
-    }
-  }
-
-  /// null bei Ladefehler, siehe [ladeTagesRangliste].
-  static Future<List<RanglistenEintrag>?> ladePortfolioAlltime() async {
-    try {
-      final q = await _db
-          .collection('portfolio_alltime')
-          .orderBy('kapital', descending: true)
-          .limit(100)
-          .get();
-      final raenge = _berechneRaenge(
-          q.docs.map((d) => d.data()['kapital'] as num? ?? 0).toList());
-      return q.docs.asMap().entries.map((e) {
-        final d = e.value.data();
-        return RanglistenEintrag(
-          rang: raenge[e.key],
-          uid: d['uid'] ?? '',
-          name: d['anzeigename'] ?? 'Spieler',
-          wert: d['kapital'] ?? 0,
-          istIch: _istIch(d['uid']),
-          topAbzeichen: d['topAbzeichen'] as String?,
-          profilbildPfad: d['profilbild'] as String?,
-        );
-      }).toList();
-    } catch (e) {
-      debugPrint('Portfolio Alltime Fehler: $e');
-      return [];
-    }
-  }
-
-  // Eigener Platz + Teilnehmerzahl im Portfolio-Gesamt-Ranking (All-Time) —
-  // dasselbe Prinzip wie ladeEigenenPlatzHeute(), funktioniert also auch
-  // außerhalb der angezeigten Top 100. Nutzt das im 'spieler'-Dokument
-  // gepflegte portfolioKapital als aktuellen Wert (siehe
-  // portfolioKapitalSpeichern), da dieser Aufruf unabhängig von einer
-  // gerade laufenden Spielrunde funktionieren soll.
-  static Future<({int platz, int gesamt})?> ladeEigenenPlatzPortfolio() async {
-    final uid = AuthService.uid;
-    if (uid == null) return null;
-    try {
-      final coll = _db.collection('portfolio_alltime');
-
-      final gesamtSnap = await coll.count().get();
-      final gesamt = gesamtSnap.count ?? 0;
-      if (gesamt == 0) return null;
-
-      final eigenesDoc = await coll.doc(uid).get();
-      final gespeichertesKapital = eigenesDoc.data()?['kapital'] as num?;
-      if (gespeichertesKapital == null) return null;
-
-      final besserSnap = await coll
-          .where('kapital', isGreaterThan: gespeichertesKapital)
-          .count()
-          .get();
-      final platz = (besserSnap.count ?? 0) + 1;
-
-      return (platz: platz, gesamt: gesamt);
-    } catch (e) {
-      debugPrint('Portfolio-Platz laden Fehler: $e');
-      return null;
     }
   }
 
@@ -352,7 +249,17 @@ class RanglisteService {
   /// Die Liste stand bisher nur als privates enum im Rangliste-Screen. Sie
   /// gehört hierher: Wer Einträge schreibt, muss sie auch wieder löschen
   /// können, und beides ohne Oberfläche.
-  static const alleChallengeIds = ['schaetzen', 'higherlower', 'ranking', 'portfolio'];
+  static const alleChallengeIds = ['schaetzen', 'higherlower', 'ranking', 'sizeitup'];
+
+  /// ALTLASTEN der früheren Portfolio-Challenge, die bei einer Kontolöschung
+  /// trotzdem noch mitgehen: die Tagesranglisten unter `ranglisten/portfolio`
+  /// und der Eintrag in `portfolio_alltime`. Beide tragen den Anzeigenamen
+  /// und sind für alle angemeldeten Spieler lesbar.
+  ///
+  /// Kann raus, sobald beides in der Firebase-Konsole gelöscht ist UND die
+  /// Lösch-Regel für portfolio_alltime aus firestore.rules entfernt wurde —
+  /// vorher nicht: Ohne die Regel schlüge der ganze Batch fehl.
+  static const _altlastenIds = ['portfolio'];
 
   /// Wie weit die Löschung zurückgreift. Das sichtbare Fenster ist 14 Tage,
   /// bereinigt wird ab Tag 15 — hier bewusst das Doppelte, damit auch Tage
@@ -361,7 +268,8 @@ class RanglisteService {
   /// gespielt, bleibt dieser Tag ungeräumt liegen).
   static const _kLoeschFensterTage = 30;
 
-  /// Löscht alle Ranglisten-Einträge von [uid] sowie seinen Alltime-Eintrag.
+  /// Löscht alle Ranglisten-Einträge von [uid], dazu die Altlasten der
+  /// Portfolio-Challenge ([_altlastenIds]).
   ///
   /// ══ WARUM TAGE GERECHNET STATT GELISTET WERDEN ═════════════════════════
   ///
@@ -385,7 +293,7 @@ class RanglisteService {
     final batch = _db.batch();
     final heute = DateTime.now();
 
-    for (final challengeId in alleChallengeIds) {
+    for (final challengeId in [...alleChallengeIds, ..._altlastenIds]) {
       for (var zurueck = 0; zurueck <= _kLoeschFensterTage; zurueck++) {
         final tag = tagString(heute.subtract(Duration(days: zurueck)));
         batch.delete(
@@ -406,7 +314,6 @@ class RanglistenEintrag {
   final bool istIch;
   final String? topAbzeichen;
   final String? profilbildPfad;
-  final num? zusatzWert;
   RanglistenEintrag({
     required this.rang,
     required this.uid,
@@ -415,6 +322,5 @@ class RanglistenEintrag {
     required this.istIch,
     this.topAbzeichen,
     this.profilbildPfad,
-    this.zusatzWert,
   });
 }

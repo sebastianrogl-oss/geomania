@@ -17,8 +17,6 @@ const Map<String, String> uebersetzungenTagesspiele = {
   // deshalb beide eine Fassung.
   'Ranking Game': 'Ranking game',
   'Ranking Quiz': 'Ranking quiz',
-  'Portfolio': 'Portfolio',
-  'Portfolio des Tages': "Today's Portfolio",
 
   'Ausgabe #{n}': 'Task #{n}',
   'Spielen': 'Play',

@@ -1,5 +1,4 @@
-// Übersetzungen für profil_screen.dart + portfolio_spielstil_service.dart
-// (SpielstilErgebnis.titel wird über t(_spielstil!.titel) nachgeschlagen).
+// Übersetzungen für profil_screen.dart.
 const Map<String, String> uebersetzungenProfil = {
   'Profil': 'Profile',
   'Spieler': 'Player',
@@ -22,10 +21,6 @@ const Map<String, String> uebersetzungenProfil = {
   // 21 px sogar deutlich kürzer als das deutsche "Schnitt" (39).
   'Schnitt': 'Avg',
   'Gespielt': 'Played',
-  'DEIN INVESTOR-STIL': 'YOUR INVESTOR STYLE',
-  'Dein Stil': 'Your style',
-  'Der Zocker': 'The Gambler',
-  'Der Spezialist': 'The Specialist',
   'LERN-FORTSCHRITT': 'LEARNING PROGRESS',
   'Flaggen': 'Flags',
   'Hauptstädte': 'Capitals',

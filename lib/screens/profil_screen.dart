@@ -9,23 +9,21 @@ import '../services/abzeichen_service.dart';
 import '../services/auth_service.dart';
 import '../services/challenge_rekord_service.dart';
 import '../services/fortschritt_service.dart';
-import '../services/portfolio_service.dart';
-import '../services/portfolio_spielstil_service.dart';
 import '../services/haptik_service.dart';
 import '../services/knopf_rueckmeldung.dart';
 import '../services/profilbild_service.dart';
 import '../services/rangliste_service.dart';
 import '../services/scroll_signal.dart';
-import '../utils/portfolio_format.dart';
 import '../widgets/muenzalbum_seite.dart';
 import '../widgets/kennzahl_erklaerung.dart';
 import '../widgets/statistik_kacheln.dart';
 import '../widgets/station_emoji.dart';
 import 'settings_screen.dart';
+import 'size_it_up_screen.dart';
 import 'streak_ziel_screen.dart';
 import '../theme/app_theme.dart';
 
-const _challengeIds = ['preis', 'higher_lower', 'ranking_game', 'portfolio'];
+const _challengeIds = ['preis', 'higher_lower', 'ranking_game', kSizeItUpId];
 
 // ── Lern-Fortschritt ──────────────────────────────────────────────────────────
 //
@@ -47,10 +45,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   Map<String, int> _challengeAnzahlGespielt = {};
   Map<String, double> _challengeSumme = {};
   Map<String, int?> _challengeRekord = {};
-  double? _portfolioRekordProzent;
   Set<String> _freigeschalteteAbzeichen = {};
   LernpfadSnapshot? _lpSnap;
-  SpielstilErgebnis? _spielstil;
   String _profilbild = ProfilbildService.standard;
 
 
@@ -75,11 +71,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final rekord = <String, int?>{
       for (final id in _challengeIds) id: await ChallengeRekordService.getRekord(id),
     };
-    final portfolioRekordProzent =
-        await ChallengeRekordService.getRekordProzent('portfolio');
     final freigeschaltet = await AbzeichenService.getFreigeschaltete();
     final lpSnap = await FortschrittService.ladeSnapshot();
-    final spielstilDaten = await PortfolioService.ladeSpielstilRohdaten();
     final profilbild = await ProfilbildService.getProfilbild();
     if (mounted) {
       setState(() {
@@ -87,10 +80,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
         _challengeAnzahlGespielt = anzahlGespielt;
         _challengeSumme = summe;
         _challengeRekord = rekord;
-        _portfolioRekordProzent = portfolioRekordProzent;
         _freigeschalteteAbzeichen = freigeschaltet;
         _lpSnap = lpSnap;
-        _spielstil = berechneSpielstil(spielstilDaten);
         _profilbild = profilbild;
       });
     }
@@ -142,19 +133,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return ((_challengeSumme[id] ?? 0) / anzahl).round().toString();
   }
 
-  String _schnittRenditeText(String id) {
-    final anzahl = _challengeAnzahlGespielt[id] ?? 0;
-    if (anzahl == 0) return '—';
-    return fmtProzent((_challengeSumme[id] ?? 0) / anzahl);
-  }
-
   String _rekordText(String id) {
-    // Portfolio zeigt nur die Prozent-Rendite (kein Dollar-Betrag mehr) —
-    // konsistent mit _schnittRenditeText, das ebenfalls rein prozentual ist.
-    if (id == 'portfolio') {
-      final prozent = _portfolioRekordProzent;
-      return prozent == null ? '—' : fmtProzent(prozent);
-    }
     final v = _challengeRekord[id];
     return v == null ? '—' : '$v';
   }
@@ -372,62 +351,18 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ),
             const SizedBox(height: 8),
             _ChallengeRow(
-              logoAsset: 'assets/icons/challenge_portfolio.png',
-              fallbackIcon: Icons.business_center,
-              title: t('Portfolio des Tages'),
+              logoAsset: 'assets/icons/Size_it_up_logo.png',
+              fallbackIcon: Icons.straighten_rounded,
+              title: 'Size It Up',
               bg: const Color(0xFFEBF3FF),
               titleColor: const Color(0xFF1A3A6B),
-              anzahlGespielt: _challengeAnzahlGespielt['portfolio'] ?? 0,
-              statWert1: _schnittRenditeText('portfolio'),
+              anzahlGespielt: _challengeAnzahlGespielt[kSizeItUpId] ?? 0,
+              statWert1: _schnittPunkteText(kSizeItUpId),
               statLabel1: t('Schnitt'),
-              statWert2: _rekordText('portfolio'),
-              spieltage: _spieltage['portfolio'] ?? const {},
-              titelVersatz: -3,
+              statWert2: _rekordText(kSizeItUpId),
+              spieltage: _spieltage[kSizeItUpId] ?? const {},
             ),
             const SizedBox(height: 24),
-
-            // ── SPIELSTIL (Weltportfolio) ────────────────────────────────────
-            if (_spielstil != null) ...[
-              Text(t('DEIN INVESTOR-STIL'),
-                  style: const TextStyle(
-                      color: Color(0xFF999999),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.5)),
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF1A1A1A), width: 2),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0xFF1A1A1A), offset: Offset(0, 4), blurRadius: 0),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Text(_spielstil!.emoji, style: const TextStyle(fontSize: 26)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(t('Dein Stil'),
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF888888),
-                                  fontWeight: FontWeight.w600)),
-                          Text(t(_spielstil!.titel),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800,
-                                  color: Color(0xFF1A1A1A))),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
 
             // ── LERN-FORTSCHRITT ─────────────────────────────────────────────
             Text(t('LERN-FORTSCHRITT'),
@@ -1095,8 +1030,8 @@ class _ChallengeRow extends StatelessWidget {
   final String statLabel1;
   final String statWert2;
   // Feinjustierung der Titel-Position (negativ = nach oben) — bei "Das
-  // große Schätzen"/"Portfolio des Tages" sitzt der Titel sonst spürbar
-  // tiefer als bei den kürzeren Titeln der anderen beiden Challenges.
+  // große Schätzen" sitzt der Titel sonst spürbar
+  // tiefer als bei den kürzeren Titeln der anderen Challenges.
   final double titelVersatz;
 
   const _ChallengeRow({

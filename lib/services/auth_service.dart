@@ -653,12 +653,12 @@ class AuthService {
         await _loeschSchritt(KontoLoeschSchritt.spielerDokument, spieler.delete);
     if (dokument != null) return dokument;
 
-    // ── 4. Ranglisten-Einträge und Alltime-Eintrag ────────────────────────
+    // ── 4. Ranglisten-Einträge ─────────────────────────────────────────────
     //
     // ══ WARUM HIER UND WARUM NICHT ABBRECHEND ══════════════════════════════
     //
     // Die Einträge liegen NICHT unter spieler/{uid}, sondern in eigenen
-    // Kollektionen (ranglisten/…, portfolio_alltime/{uid}). Schritt 3 räumt
+    // Kollektionen (ranglisten/…). Schritt 3 räumt
     // sie deshalb nicht mit weg — sie überlebten die Kontolöschung bisher
     // und verschwanden erst über das 14-Tage-Rollfenster. Bis dahin stand
     // der Anzeigename eines gelöschten Kontos weiter öffentlich in der
@@ -887,12 +887,10 @@ class AuthService {
               // unten schreibt sie nur, wenn das Dokument noch NICHT
               // existiert — nach dieser Transaktion existiert es aber
               // immer. Wessen Konto also erst hier ein spieler-Dokument
-              // bekam, dem fehlten erstelltAm und das Startkapital
+              // bekam, dem fehlte erstelltAm
               // dauerhaft.
               if (!altesSpielerDoc.exists) ...{
                 'erstelltAm': FieldValue.serverTimestamp(),
-                'portfolioKapital': 1000.0,
-                'portfolioRekord': 1000.0,
               },
             },
             SetOptions(merge: true));
@@ -932,8 +930,6 @@ class AuthService {
           'anzeigename': _kNamensPlatzhalter,
           'nameGewaehlt': false,
           'erstelltAm': FieldValue.serverTimestamp(),
-          'portfolioKapital': 1000.0,
-          'portfolioRekord': 1000.0,
         });
       } else {
         // Nur schreiben, wenn das Konto wirklich einen Namen trägt. Sonst

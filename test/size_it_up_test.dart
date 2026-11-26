@@ -17,14 +17,15 @@ import 'package:geomania/widgets/size_it_up_buehne.dart';
 //      werden, lügt das Spiel — und zwar unauffällig. Der Test "was man sieht"
 //      misst deshalb die GEZEICHNETE Fläche beider Umrisse und vergleicht ihr
 //      Verhältnis mit dem eingestellten.
-//   2. LAND A STEHT FEST, UND B LÄUFT NIE ÜBER DEN RAND. Das ist die
-//      Mechanik; geht es schief, ist die Runde unspielbar.
+//   2. NICHTS LÄUFT ÜBER DEN RAND, NICHTS WIRD UNSICHTBAR KLEIN. Beide
+//      Länder teilen sich die Bühne und werden gemeinsam eingepasst; an den
+//      Enden wird die Anzeige gedämpft, friert aber nie ein. Geht das schief, ist die Runde
+//      unspielbar.
 //
 // Gerechnet wird gegen die ECHTEN Umrisse aus assets/geo — ein Test mit
 // Rechtecken würde genau die Fälle verfehlen, auf die es ankommt (Chile ist
 // lang und dünn, Nepal breit und flach, Indonesien ein Archipel).
 
-const _kSchirm = Size(412, 915);
 
 /// Ein Länderpaar, das die Bühne durchrechnen soll.
 typedef Paar = (String a, String b);
@@ -101,8 +102,8 @@ void main() {
     test('die Kurve fällt so, wie sie dokumentiert ist', () {
       // Die Tabelle im Kommentar von punkteFuer — wer die Kurve ändert, ändert
       // hier mit und sieht, was er anrichtet.
-      // Hängt an der Reglerspanne: dev ist ein Anteil an der Reglerlänge.
-      // Wer kVerhaeltnisMin/Max ändert, ändert diese Zahlen mit.
+      // Hängt an kBewertungsSpanne, NICHT an der Reglerspanne: Der Regler
+      // wurde von 5 auf 8 geweitet, und diese Zahlen blieben dieselben.
       const erwartet = [
         (1.05, 91), (1.1, 84), (1.25, 67), (1.5, 48),
         (2.0, 28), (2.5, 19), (3.0, 13), (4.0, 8), (5.0, 5),
@@ -119,10 +120,68 @@ void main() {
           inInclusiveRange(0, 2));
     });
 
-    test('der Fehler-Faktor ist richtungslos', () {
-      expect(fehlerFaktor(2, 1), closeTo(2, 1e-9));
-      expect(fehlerFaktor(1, 2), closeTo(2, 1e-9));
-      expect(fehlerFaktor(3, 3), closeTo(1, 1e-9));
+    test('bewertet wird der Reglerwert, nicht die gedämpfte Anzeige', () {
+      // Jenseits der Schwelle zeigt die Bühne ×7 kleiner, als es ist —
+      // bewertet wird trotzdem ×7.
+      expect(anzeigeVerhaeltnis(7), lessThan(7));
+      expect(punkteFuer(7, 3), lessThan(punkteFuer(5, 3)));
+      expect(punkteFuer(7, 7), kMaxPunkteProRunde);
+      expect(punkteFuer(1 / 7, 1 / 7), kMaxPunkteProRunde);
+    });
+  });
+
+  group('Die Dämpfung der Anzeige', () {
+    test('bis zur Schwelle exakt, an beiden Enden', () {
+      for (final v in [1 / kAnzeigeExaktBis, 0.3, 0.5, 1.0, 2.0, 3.0,
+        3.5, kAnzeigeExaktBis]) {
+        expect(anzeigeVerhaeltnis(v), closeTo(v, 1e-9), reason: '×$v');
+      }
+    });
+
+    test('der Anschlag zeigt genau den vorgesehenen Wert', () {
+      expect(anzeigeVerhaeltnis(kVerhaeltnisMax),
+          closeTo(kAnzeigeAmAnschlag, 1e-6));
+      expect(anzeigeVerhaeltnis(kVerhaeltnisMin),
+          closeTo(1 / kAnzeigeAmAnschlag, 1e-6));
+    });
+
+    test('jede Reglerbewegung bis zum Anschlag verändert das Bild', () {
+      // DAS PROBLEM DES HARTEN DECKELS: Zwischen ×5 und ×8 tat sich nichts.
+      // Über alle 500 Reglerstufen muss die Anzeige streng wachsen — und
+      // zwar spürbar, nicht nur um Rundungsrauschen.
+      final sk = verhaeltnisSkala();
+      var vorher = anzeigeVerhaeltnis(sk.wertAn(0));
+      for (var i = 1; i <= kReglerStufen; i++) {
+        final jetzt = anzeigeVerhaeltnis(sk.wertAn(i / kReglerStufen));
+        // Je Stufe mindestens 0,15 % mehr Fläche (exakt wären es 0,83 %).
+        expect(jetzt / vorher, greaterThan(1.0015), reason: 'Stufe $i');
+        vorher = jetzt;
+      }
+    });
+
+    test('×8 ist sichtbar größer als ×5', () {
+      final f5 = anzeigeVerhaeltnis(5);
+      final f8 = anzeigeVerhaeltnis(8);
+      expect(f8 / f5, greaterThan(1.25));
+      expect(anzeigeVerhaeltnis(1 / 5) / anzeigeVerhaeltnis(1 / 8),
+          closeTo(f8 / f5, 1e-9));
+    });
+
+    test('kein Knick an der Schwelle', () {
+      // Die Steigung auf der Log-Achse ist links und rechts der Schwelle 1.
+      double steigung(double v, double h) =>
+          (log(anzeigeVerhaeltnis(v * exp(h))) - log(anzeigeVerhaeltnis(v))) /
+          h;
+      expect(steigung(kAnzeigeExaktBis, 1e-6), closeTo(1, 1e-3));
+      expect(steigung(kAnzeigeExaktBis, -1e-6), closeTo(1, 1e-3));
+    });
+
+    test('die Tabelle im Kommentar stimmt', () {
+      const erwartet = [(5.0, 4.86), (6.0, 5.52), (7.0, 6.05), (8.0, 6.5)];
+      for (final (regler, buehne) in erwartet) {
+        expect(anzeigeVerhaeltnis(regler), closeTo(buehne, 0.05),
+            reason: '×$regler');
+      }
     });
   });
 
@@ -164,32 +223,40 @@ void main() {
         const Offset(3.1623, 3.1623), const Offset(0, 3.1623)]
     ];
 
+    SizeItUpMasse masse(double verhaeltnis) => buehneMasse(
+          flaeche: const Size(300, 300),
+          bboxA: const Rect.fromLTWH(0, 0, 1, 10),
+          bboxB: const Rect.fromLTWH(0, 0, 3.1623, 3.1623),
+          flaecheProjA: ringeFlaeche(lang),
+          flaecheProjB: ringeFlaeche(kompakt),
+          verhaeltnis: verhaeltnis,
+        );
+
+    double gezeichnetesVerhaeltnis(SizeItUpMasse m) =>
+        ringeFlaeche(kompakt) * m.skalaB * m.skalaB /
+        (ringeFlaeche(lang) * m.skalaA * m.skalaA);
+
     test('gleiche Fläche wird gleich groß gezeichnet', () {
-      final m = buehneMasse(
-        flaeche: const Size(300, 300),
-        bboxA: const Rect.fromLTWH(0, 0, 1, 10),
-        bboxB: const Rect.fromLTWH(0, 0, 3.1623, 3.1623),
-        flaecheProjA: ringeFlaeche(lang),
-        flaecheProjB: ringeFlaeche(kompakt),
-      );
-      final flaecheAGezeichnet = ringeFlaeche(lang) * m.skalaA * m.skalaA;
-      final skalaB = m.skalaBFuer(1.0);
-      final flaecheBGezeichnet = ringeFlaeche(kompakt) * skalaB * skalaB;
-      expect(flaecheBGezeichnet / flaecheAGezeichnet, closeTo(1.0, 0.001));
+      expect(gezeichnetesVerhaeltnis(masse(1.0)), closeTo(1.0, 0.001));
     });
 
-    test('die Fläche wächst linear mit dem Verhältnis', () {
-      final m = buehneMasse(
-        flaeche: const Size(300, 300),
-        bboxA: const Rect.fromLTWH(0, 0, 1, 10),
-        bboxB: const Rect.fromLTWH(0, 0, 3.1623, 3.1623),
-        flaecheProjA: ringeFlaeche(lang),
-        flaecheProjB: ringeFlaeche(kompakt),
-      );
-      final f1 = pow(m.skalaBFuer(1.0), 2);
-      final f4 = pow(m.skalaBFuer(4.0), 2);
-      // Die KANTE wächst mit der Wurzel, die FLÄCHE linear.
-      expect(f4 / f1, closeTo(4.0, 0.001));
+    test('das gezeichnete Flächenverhältnis IST der Reglerwert', () {
+      // Auch wenn A dabei mitschrumpft: Was zählt, ist B:A.
+      for (final v in [0.25, 0.5, 1.0, 2.0, 3.0, kAnzeigeExaktBis]) {
+        expect(gezeichnetesVerhaeltnis(masse(v)), closeTo(v, v * 0.001),
+            reason: '×$v');
+        expect(masse(v).gedaempft, isFalse, reason: '×$v');
+      }
+    });
+
+    test('jenseits der Schwelle gedämpft, aber nie eingefroren', () {
+      for (final v in [5.0, 6.0, 7.0, kVerhaeltnisMax]) {
+        expect(gezeichnetesVerhaeltnis(masse(v)),
+            closeTo(anzeigeVerhaeltnis(v), 0.01), reason: '×$v');
+        expect(masse(v).gedaempft, isTrue, reason: '×$v');
+      }
+      expect(masse(kVerhaeltnisMax).skalaB, isNot(masse(5).skalaB));
+      expect(masse(kVerhaeltnisMin).skalaB, isNot(masse(1 / 5).skalaB));
     });
 
     test('unbrauchbare Eingaben liefern eine leere Bühne statt zu werfen', () {
@@ -199,13 +266,15 @@ void main() {
             bboxA: const Rect.fromLTWH(0, 0, 1, 1),
             bboxB: const Rect.fromLTWH(0, 0, 1, 1),
             flaecheProjA: 1,
-            flaecheProjB: 1),
+            flaecheProjB: 1,
+            verhaeltnis: 1),
         buehneMasse(
             flaeche: const Size(300, 300),
             bboxA: const Rect.fromLTWH(0, 0, 1, 1),
             bboxB: const Rect.fromLTWH(0, 0, 1, 1),
             flaecheProjA: 0,
-            flaecheProjB: 1),
+            flaecheProjB: 1,
+            verhaeltnis: 1),
       ]) {
         expect(m.skalaA, 0);
       }
@@ -228,6 +297,12 @@ void main() {
     ];
     final paare = <Paar>[...kUebungsPaare, ...zusatz];
 
+    /// Reglerstellungen über den ganzen Mess-Bereich, die Enden eingeschlossen.
+    final stellungen = [
+      for (var i = 0; i <= 24; i++)
+        verhaeltnisSkala().wertAn(i / 24),
+    ];
+
     setUpAll(() async {
       ringe = await ladeGeoRinge();
       await ladeFeineUmrisse(
@@ -244,64 +319,92 @@ void main() {
       }
     });
 
-    test('B läuft bei KEINER Reglerstellung über den Rand', () {
-      // Die Zusage, die die Runde spielbar hält. Gerechnet für beide
-      // Bildschirmgrößen und über den ganzen Regler.
-      for (final schirm in [const Size(288, 300), const Size(380, 420)]) {
+    test('nichts läuft über den Rand — bei keiner Stellung, auch mit Tipp',
+        () {
+      // Die Zusage, die die Runde spielbar hält. 288 ist die Bühnenbreite
+      // auf einem 320er-Schirm, 380 die auf einem 412er.
+      for (final schirm in [const Size(288, 170), const Size(380, 240)]) {
         for (final p in paare) {
           final projA = laeaProjektion(ringe[p.$1]!);
           final projB = laeaProjektion(ringe[p.$2]!);
-          final m = buehneMasse(
-            flaeche: schirm,
-            bboxA: ringeBbox(projA)!,
-            bboxB: ringeBbox(projB)!,
-            flaecheProjA: ringeFlaeche(projA),
-            flaecheProjB: ringeFlaeche(projB),
-          );
-          final bbB = ringeBbox(projB)!;
           final bbA = ringeBbox(projA)!;
-          final sB = m.skalaBFuer(kVerhaeltnisMax);
-          final breite = bbA.width * m.skalaA +
-              schirm.width * kBuehneLuecke +
-              bbB.width * sB;
-          expect(breite, lessThanOrEqualTo(schirm.width + 0.5),
-              reason: '${p.$1}/${p.$2} auf $schirm zu breit');
-          expect(bbB.height * sB, lessThanOrEqualTo(schirm.height + 0.5),
-              reason: '${p.$1}/${p.$2} auf $schirm zu hoch');
-          expect(bbA.height * m.skalaA, lessThanOrEqualTo(schirm.height + 0.5),
-              reason: '${p.$1}/${p.$2}: A zu hoch');
+          final bbB = ringeBbox(projB)!;
+          for (final v in stellungen) {
+            // Ohne Tipp, und mit einem Tipp an beiden Enden — der zu groß
+            // geschätzte ist der heikle Fall.
+            for (final tipp in [null, kVerhaeltnisMin, kVerhaeltnisMax]) {
+              final m = buehneMasse(
+                flaeche: schirm,
+                bboxA: bbA,
+                bboxB: bbB,
+                flaecheProjA: ringeFlaeche(projA),
+                flaecheProjB: ringeFlaeche(projB),
+                verhaeltnis: v,
+                tipp: tipp,
+              );
+              final bSpalte = bbB.width * max(m.skalaB, m.skalaTipp ?? 0);
+              final breite = bbA.width * m.skalaA +
+                  schirm.width * kBuehneLuecke +
+                  bSpalte;
+              final grund = '${p.$1}/${p.$2} ×${v.toStringAsFixed(2)} '
+                  'Tipp $tipp auf $schirm';
+              expect(breite, lessThanOrEqualTo(schirm.width + 0.5),
+                  reason: '$grund zu breit');
+              expect(bbB.height * m.skalaB,
+                  lessThanOrEqualTo(schirm.height + 0.5),
+                  reason: '$grund: B zu hoch');
+              expect(bbB.height * (m.skalaTipp ?? 0),
+                  lessThanOrEqualTo(schirm.height + 0.5),
+                  reason: '$grund: Tipp zu hoch');
+              expect(bbA.height * m.skalaA,
+                  lessThanOrEqualTo(schirm.height + 0.5),
+                  reason: '$grund: A zu hoch');
+            }
+          }
         }
       }
     });
 
-    test('auch das kleinste B bleibt sichtbar', () {
+    test('auch das kleinere Land bleibt am Anschlag sichtbar (320 px)', () {
+      // An beiden Enden des Anzeige-Bereichs ist eines der beiden Länder
+      // klein. Es darf nicht zum Punkt werden — und anheben darf die Bühne
+      // es nicht mehr, das verfälschte das Verhältnis.
+      const schirm = Size(288, 170);
       for (final p in paare) {
         final projA = laeaProjektion(ringe[p.$1]!);
         final projB = laeaProjektion(ringe[p.$2]!);
+        final bbA = ringeBbox(projA)!;
         final bbB = ringeBbox(projB)!;
-        final m = buehneMasse(
-          flaeche: const Size(288, 300),
-          bboxA: ringeBbox(projA)!,
-          bboxB: bbB,
-          flaecheProjA: ringeFlaeche(projA),
-          flaecheProjB: ringeFlaeche(projB),
-        );
-        final kante = max(bbB.width, bbB.height) *
-            m.skalaBFuer(kVerhaeltnisMin);
-        expect(kante, greaterThanOrEqualTo(kBMindestKante - 0.01),
-            reason: '${p.$1}/${p.$2}: B am unteren Anschlag nur $kante px');
+        for (final v in [kVerhaeltnisMin, kVerhaeltnisMax]) {
+          final m = buehneMasse(
+            flaeche: schirm,
+            bboxA: bbA,
+            bboxB: bbB,
+            flaecheProjA: ringeFlaeche(projA),
+            flaecheProjB: ringeFlaeche(projB),
+            verhaeltnis: v,
+          );
+          final kanteA = max(bbA.width, bbA.height) * m.skalaA;
+          final kanteB = max(bbB.width, bbB.height) * m.skalaB;
+          expect(min(kanteA, kanteB),
+              greaterThanOrEqualTo(kMindestKante),
+              reason: '${p.$1}/${p.$2} bei ×$v: kleineres Land nur '
+                  '${min(kanteA, kanteB).toStringAsFixed(1)} px');
+        }
       }
     });
 
-    test('jedes Übungspaar liegt im spielbaren Bereich', () {
-      // Die Wahrheit muss auf dem Regler liegen, sonst ist die Runde nicht
-      // lösbar — und sie soll nicht am Anschlag kleben, sonst verrät die
-      // Position sie.
+    test('jedes Übungspaar ist exakt darstellbar und nicht am Anschlag', () {
+      // Die Wahrheit muss im Anzeige-Bereich liegen, sonst zeigt die
+      // Auflösung eine gedeckelte statt der wahren Größe. Und sie soll mit
+      // Luft vom Regler-Anschlag wegbleiben, sonst verrät die Position sie.
       for (final p in kUebungsPaare) {
         final r = _flaeche(p.$2) / _flaeche(p.$1);
-        expect(r, greaterThan(kVerhaeltnisMin * 1.3),
+        expect(r, inInclusiveRange(1 / kAnzeigeExaktBis, kAnzeigeExaktBis),
+            reason: '${p.$1}/${p.$2}: ×$r liegt im gedämpften Bereich');
+        expect(r, greaterThan(kVerhaeltnisMin * 2),
             reason: '${p.$1}/${p.$2}: ×$r klebt am unteren Anschlag');
-        expect(r, lessThan(kVerhaeltnisMax / 1.3),
+        expect(r, lessThan(kVerhaeltnisMax / 2),
             reason: '${p.$1}/${p.$2}: ×$r klebt am oberen Anschlag');
       }
     });
@@ -338,55 +441,106 @@ void main() {
     testWidgets('was man sieht, ist was bewertet wird', (tester) async {
       // DER WICHTIGSTE TEST DES SPIELS. Gemessen wird die tatsächlich
       // gezeichnete Fläche beider Umrisse; ihr Verhältnis muss dem
-      // eingestellten entsprechen. Weicht es ab, fährt die Auflösung eine
-      // Größe an, die nicht zur Punktzahl passt — und das fiele niemandem auf.
+      // eingestellten entsprechen — auch jetzt, wo A mitschrumpft. Jenseits
+      // der Schwelle muss es genau die gedämpfte Anzeige sein.
       for (final p in [('DE', 'FR'), ('CL', 'NP'), ('ID', 'MN')]) {
         for (final verhaeltnis in [
-          kVerhaeltnisMin, 0.5, 1.0, 2.0, 3.5, kVerhaeltnisMax,
+          kVerhaeltnisMin, 0.2, 0.5, 1.0, 2.0, 3.5, 5.0,
+          kVerhaeltnisMax,
         ]) {
           await _pumpeBuehne(tester, ringe, p, verhaeltnis);
           final g = SizeItUpMaler.letzteGeometrie!;
-          expect(g.sichtbaresVerhaeltnis, closeTo(verhaeltnis, verhaeltnis * 0.01),
+          final soll = anzeigeVerhaeltnis(verhaeltnis);
+          expect(g.sichtbaresVerhaeltnis, closeTo(soll, soll * 0.01),
               reason: '${p.$1}/${p.$2} bei ×$verhaeltnis: gezeichnet wurde '
                   '×${g.sichtbaresVerhaeltnis.toStringAsFixed(3)}');
         }
       }
     });
 
-    testWidgets('A steht fest, während B wandert', (tester) async {
-      // Die Mechanik selbst: Bewegt sich A mit, ist der Vergleich wertlos.
-      final gemessen = <double, Rect>{};
-      for (final verhaeltnis in [kVerhaeltnisMin, 1.0, 3.0, kVerhaeltnisMax]) {
-        await _pumpeBuehne(tester, ringe, ('DE', 'FR'), verhaeltnis);
-        gemessen[verhaeltnis] = SizeItUpMaler.letzteGeometrie!.aRect;
+    testWidgets('A und B bewegen sich gegenläufig und stetig', (tester) async {
+      // Wächst B, darf A optisch zurückweichen — aber nie springen. Gezogen
+      // wird in kleinen Schritten über den Anzeige-Bereich; keine Kante darf
+      // sich dabei um mehr als ein paar Prozent je Schritt ändern.
+      final sk = verhaeltnisSkala();
+      const schritte = 60;
+      Rect? vorA, vorB;
+      double? vorLinie;
+      double? ersteA, letzteA, ersteB, letzteB;
+      for (var i = 0; i <= schritte; i++) {
+        final v = sk.wertAn(sk.positionVon(kVerhaeltnisMin) +
+            (sk.positionVon(kVerhaeltnisMax) - sk.positionVon(kVerhaeltnisMin)) *
+                i / schritte);
+        await _pumpeBuehne(tester, ringe, ('DE', 'FR'), v);
+        final g = SizeItUpMaler.letzteGeometrie!;
+        if (vorA != null) {
+          expect((g.aRect.height - vorA.height).abs(),
+              lessThan(vorA.height * 0.06), reason: 'A springt bei ×$v');
+          expect((g.bRect.height - vorB!.height).abs(),
+              lessThan(vorB.height * 0.06), reason: 'B springt bei ×$v');
+          expect((g.linieY - vorLinie!).abs(), lessThan(6),
+              reason: 'die Linie springt bei ×$v');
+        }
+        vorA = g.aRect;
+        vorB = g.bRect;
+        vorLinie = g.linieY;
+        ersteA ??= g.aRect.height;
+        ersteB ??= g.bRect.height;
+        letzteA = g.aRect.height;
+        letzteB = g.bRect.height;
       }
-      final erste = gemessen.values.first;
-      for (final e in gemessen.entries) {
-        expect(e.value, erste,
-            reason: 'A hat sich bei ×${e.key} verschoben oder verändert');
-      }
+      // Gegenläufig: B ist gewachsen, A ist kleiner geworden.
+      expect(letzteB!, greaterThan(ersteB!));
+      expect(letzteA!, lessThan(ersteA!));
     });
 
-    testWidgets('B bleibt innerhalb der Bühne', (tester) async {
-      // AUS DEN KONSTANTEN, nicht als Zahl hingeschrieben: Beim Verengen der
-      // Reglerspanne von 8 auf 5 stand hier noch die 8, und der Test
-      // behauptete einen Fehler, den es nicht gab — B lief dort über den
-      // Rand, weil der Regler so weit gar nicht mehr geht.
-      for (final p in [('DE', 'FR'), ('CL', 'NP'), ('RU', 'CN'), ('LU', 'BE')]) {
-        for (final verhaeltnis in [
-          kVerhaeltnisMin,
-          1.0,
-          kVerhaeltnisMax,
+    testWidgets('alles bleibt in der Bühne, die Linien sitzen an A und am Boden',
+        (tester) async {
+      for (final breite in [288.0, 380.0]) {
+        for (final p in [
+          ('DE', 'FR'), ('CL', 'NP'), ('NP', 'CL'), ('RU', 'CN'),
+          ('LU', 'BE'), ('NZ', 'CL'), ('IS', 'FI'),
         ]) {
-          await _pumpeBuehne(tester, ringe, p, verhaeltnis);
-          final g = SizeItUpMaler.letzteGeometrie!;
-          // Ein halber Pixel Toleranz für die Randstärke.
-          expect(g.bRect.left, greaterThanOrEqualTo(g.buehne.left - 1),
-              reason: '${p.$1}/${p.$2} ×$verhaeltnis links raus');
-          expect(g.bRect.right, lessThanOrEqualTo(g.buehne.right + 1),
-              reason: '${p.$1}/${p.$2} ×$verhaeltnis rechts raus');
-          expect(g.bRect.top, greaterThanOrEqualTo(g.buehne.top - 1),
-              reason: '${p.$1}/${p.$2} ×$verhaeltnis oben raus');
+          for (final (verhaeltnis, tipp) in [
+            (kVerhaeltnisMin, null),
+            (1.0, null),
+            (kVerhaeltnisMax, null),
+            (1.0, kVerhaeltnisMax),
+            (kVerhaeltnisMax, kVerhaeltnisMin),
+          ]) {
+            await _pumpeBuehne(tester, ringe, p, verhaeltnis,
+                tipp: tipp, breite: breite);
+            final g = SizeItUpMaler.letzteGeometrie!;
+            final grund = '${p.$1}/${p.$2} ×$verhaeltnis Tipp $tipp '
+                'auf $breite';
+            for (final (name, r) in [
+              ('A', g.aRect), ('B', g.bRect),
+              if (g.tippRect != null) ('Tipp', g.tippRect!),
+            ]) {
+              expect(r.left, greaterThanOrEqualTo(g.buehne.left - 0.5),
+                  reason: '$grund: $name links raus');
+              expect(r.right, lessThanOrEqualTo(g.buehne.right + 0.5),
+                  reason: '$grund: $name rechts raus');
+              expect(r.top, greaterThanOrEqualTo(g.buehne.top - 0.5),
+                  reason: '$grund: $name oben raus');
+            }
+            // Die gestrichelte Linie sitzt EXAKT auf der Oberkante von A —
+            // nicht über dem höchsten der Umrisse, ohne Abstand.
+            expect(g.linieY, closeTo(g.aRect.top, 0.01),
+                reason: '$grund: Linie nicht an der Oberkante von A');
+            expect(g.linieY, greaterThan(g.buehne.top),
+                reason: '$grund: Linie oben raus');
+            // Die Grundlinie ist die Unterkante ALLER Umrisse.
+            for (final (name, r) in [
+              ('A', g.aRect), ('B', g.bRect),
+              if (g.tippRect != null) ('Tipp', g.tippRect!),
+            ]) {
+              expect(r.bottom, closeTo(g.grundlinieY, 0.01),
+                  reason: '$grund: $name steht nicht auf der Grundlinie');
+            }
+            expect(g.grundlinieY, lessThan(g.buehne.bottom),
+                reason: '$grund: Grundlinie unten raus');
+          }
         }
       }
     });
@@ -400,14 +554,15 @@ Future<void> _pumpeBuehne(
   Paar paar,
   double verhaeltnis, {
   double? tipp,
+  double breite = 380,
 }) async {
   SizeItUpMaler.letzteGeometrie = null;
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: Center(
         child: SizedBox(
-          width: _kSchirm.width - 32,
-          height: 360,
+          width: breite,
+          height: breite / 1.45,
           child: SizeItUpBuehne(
             ringeA: ringe[paar.$1]!,
             ringeB: ringe[paar.$2]!,

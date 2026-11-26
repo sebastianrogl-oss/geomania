@@ -6,8 +6,8 @@ import 'challenge_rekord_service.dart';
 import 'fortschritt_service.dart';
 
 class DailyChallenge {
-  /// Anzahl aller Tages-Challenges (Preis schätzen, Higher-or-Lower,
-  /// Ranking, Portfolio) — Grundlage für "alle erledigt".
+  /// Anzahl aller Tages-Challenges (großes Schätzen, Higher-or-Lower,
+  /// Ranking, Size It Up) — Grundlage für "alle erledigt".
   static const int anzahlChallenges = 4;
 
   static String _key() {

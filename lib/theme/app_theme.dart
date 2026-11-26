@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 ///
 /// Vorher lag er dreifach vor: 0xFFF5F4F0 (Theme, Home, Lernpfad, Profil,
 /// Einstellungen), 0xFFF5F5F0 (Quiz-Screens und Spiele) und 0xFFF5F0E8
-/// (Portfolio, Rangliste). Die drei sahen fast gleich aus, ließen sich aber
+/// (Rangliste und das frühere Portfolio). Die drei sahen fast gleich aus, ließen sich aber
 /// nur einzeln ändern. Neue Hintergründe bitte über diese Konstante setzen,
 /// nicht erneut hartcodieren.
 ///

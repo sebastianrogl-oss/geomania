@@ -113,7 +113,7 @@ class _ChallengeKachelState extends State<ChallengeKachel>
                   // Titel unten — feste Höhe für exakt 2 Zeilen reserviert,
                   // damit der Icon-Bereich (Expanded oben) bei 1-zeiligen
                   // Titeln (z.B. "Ranking Quiz") nicht mehr Höhe bekommt als
-                  // bei 2-zeiligen (z.B. "Portfolio des Tages") — sonst
+                  // bei 2-zeiligen (z.B. "Das große Schätzen") — sonst
                   // wirken die Icons trotz gleich großer Kacheln
                   // unterschiedlich groß. Skaliert mit rpx() (nicht rsp()),
                   // da sie zur Schriftgröße passen muss, die selbst mit

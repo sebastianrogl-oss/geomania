@@ -6,7 +6,7 @@ import 'app_knopf.dart';
 import 'streak_feier_overlay.dart';
 
 /// Einheitlicher Abschluss-Button für alle Tages-Challenge-Ergebnis-Screens
-/// — Stil und Text ("Fertig") vom Portfolio-Auflösungs-Screen übernommen,
+/// — Stil und Text ("Fertig") stammen vom früheren Portfolio-Auflösungs-Screen,
 /// ersetzt die vorher je Challenge unterschiedlichen "Weiter"-Buttons.
 ///
 /// Der Knopfklang sitzt bewusst HIER und nicht in den vier Challenges: der

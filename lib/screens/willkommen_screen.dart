@@ -820,9 +820,9 @@ class _Challengevorschau extends StatelessWidget {
       bg: Color(0xFF7C3AED),
     ),
     (
-      asset: 'assets/icons/challenge_portfolio.png',
-      emoji: '💹',
-      titel: 'Portfolio des Tages',
+      asset: 'assets/icons/Size_it_up_logo.png',
+      emoji: '📏',
+      titel: 'Size It Up',
       bg: Color(0xFF4A90D9),
     ),
   ];

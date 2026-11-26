@@ -118,7 +118,10 @@ bool _stationenAlle(AbzeichenKontext k) => k.gesamtAbgeschlosseneStationen >= 59
 //   (5 Fragen x 100 Punkte).
 // - ranking_game: dasselbe Muster, dort weiterhin 800/Runde.
 // - higher_lower: Rekord ist die beste Serie ohne Deckel -> kleinere Schwellen.
-// - portfolio: Rekord ist der beste Tagesgewinn in $ (Startkapital 1000).
+// - size_it_up: Punktzahl mit festem Maximum 500/Runde (5 Paare x 100), wie
+//   preis. Die Bewertung ist strenger (doppelt statt einfach daneben gibt
+//   nur 28 Punkte), deshalb liegt Gold bei 450 statt 488: im Schnitt 90 je
+//   Paar, also jedes Mal auf rund 7 % genau.
 
 bool _rekordMind(AbzeichenKontext k, String challengeId, int schwelle) =>
     (k.rekordProChallenge[challengeId] ?? 0) >= schwelle;
@@ -375,31 +378,31 @@ const List<Abzeichen> alleAbzeichen = [
     istErreicht: _punkteRankingGameGold,
   ),
   Abzeichen(
-    id: 'punkte_portfolio_bronze',
-    nameDe: 'Investment-Talent',
-    beschreibungDe: 'Du hast beim Portfolio mind. 50\$ Gewinn an einem Tag erreicht',
+    id: 'punkte_size_it_up_bronze',
+    nameDe: 'Größen-Talent',
+    beschreibungDe: 'Du hast bei "Size It Up" mind. 250 Punkte in einer Runde erreicht',
     emoji: '🥉',
     tier: AbzeichenTier.bronze,
     kategorie: AbzeichenKategorie.challenges,
-    istErreicht: _punktePortfolioBronze,
+    istErreicht: _punkteSizeItUpBronze,
   ),
   Abzeichen(
-    id: 'punkte_portfolio_silber',
-    nameDe: 'Investment-Profi',
-    beschreibungDe: 'Du hast beim Portfolio mind. 150\$ Gewinn an einem Tag erreicht',
+    id: 'punkte_size_it_up_silber',
+    nameDe: 'Größen-Profi',
+    beschreibungDe: 'Du hast bei "Size It Up" mind. 350 Punkte in einer Runde erreicht',
     emoji: '🥈',
     tier: AbzeichenTier.silber,
     kategorie: AbzeichenKategorie.challenges,
-    istErreicht: _punktePortfolioSilber,
+    istErreicht: _punkteSizeItUpSilber,
   ),
   Abzeichen(
-    id: 'punkte_portfolio_gold',
-    nameDe: 'Investment-Meister',
-    beschreibungDe: 'Du hast beim Portfolio mind. 300\$ Gewinn an einem Tag erreicht',
+    id: 'punkte_size_it_up_gold',
+    nameDe: 'Größen-Meister',
+    beschreibungDe: 'Du hast bei "Size It Up" mind. 450 Punkte in einer Runde erreicht',
     emoji: '🥇',
     tier: AbzeichenTier.gold,
     kategorie: AbzeichenKategorie.challenges,
-    istErreicht: _punktePortfolioGold,
+    istErreicht: _punkteSizeItUpGold,
   ),
 
   // ── Ehrung: nicht erspielbar ──────────────────────────────────────────────
@@ -471,12 +474,12 @@ bool _punkteRankingGameSilber(AbzeichenKontext k) =>
 bool _punkteRankingGameGold(AbzeichenKontext k) =>
     _rekordMind(k, 'ranking_game', 780);
 
-bool _punktePortfolioBronze(AbzeichenKontext k) =>
-    _rekordMind(k, 'portfolio', 50);
-bool _punktePortfolioSilber(AbzeichenKontext k) =>
-    _rekordMind(k, 'portfolio', 150);
-bool _punktePortfolioGold(AbzeichenKontext k) =>
-    _rekordMind(k, 'portfolio', 300);
+bool _punkteSizeItUpBronze(AbzeichenKontext k) =>
+    _rekordMind(k, 'size_it_up', 250);
+bool _punkteSizeItUpSilber(AbzeichenKontext k) =>
+    _rekordMind(k, 'size_it_up', 350);
+bool _punkteSizeItUpGold(AbzeichenKontext k) =>
+    _rekordMind(k, 'size_it_up', 450);
 
 /// Prioritätsreihenfolge für "wichtigstes Abzeichen" (z.B. Rangliste-Anzeige),
 /// von seltenstem/wertvollstem zu häufigstem.

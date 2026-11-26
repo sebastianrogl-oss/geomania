@@ -14,7 +14,7 @@ import '../l10n/uebersetzungen.dart';
 /// damit nachvollziehbar statt geraten.
 ///
 /// KEIN AUFSTIEGS-MOMENT: Der Titel wechselt still, wenn die Schwelle fällt.
-/// Keine Feier, kein Popup — genau wie beim Portfolio-Rang, dessen
+/// Keine Feier, kein Popup — genau wie beim früheren Portfolio-Rang, dessen
 /// Aufstiegs-Animation aus demselben Grund entfernt wurde. Der Moment gehört
 /// dem Stationsabschluss, nicht einer zweiten Meldung darüber.
 class SpielerTitel {

@@ -12,6 +12,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'locale_service.dart';
 import 'skala_service.dart';
 
 // ── Die Verhältnis-Skala ─────────────────────────────────────────────────────
@@ -33,32 +34,95 @@ import 'skala_service.dart';
 /// einer linearen Achse wäre ein Fehler von 0,5 unten das Vierfache und oben
 /// ein Nichts.
 ///
-/// ══ WARUM GENAU 1/5 BIS 5 ══════════════════════════════════════════════════
+/// ══ ZWEI BEREICHE: MESSEN UND ZEIGEN ═══════════════════════════════════════
 ///
-/// Zwei Gründe, und der zweite ist nachgemessen.
+/// Der Regler MISST von 1/8 bis 8. Die Bühne ZEIGT bis ×4 (und ab ×1/4)
+/// exakt; darüber hinaus wächst die Anzeige gedämpft weiter, bis zum
+/// Anschlag — siehe [anzeigeVerhaeltnis]. Die Bewertung bekommt immer den
+/// echten Reglerwert.
 ///
-/// ERSTENS: Die Paarauswahl (Phase 2) lässt nur Paare bis zu einem Verhältnis
-/// von 3,5:1 zu. Der Regler reicht bewusst weiter — läge seine Spanne genau
-/// auf der Spanne der möglichen Antworten, wäre jedes Extrem-Paar schon
-/// dadurch verraten, dass die Wahrheit am Anschlag liegt.
+/// Getrennt, weil die beiden Grenzen verschiedene Fragen beantworten:
 ///
-/// ZWEITENS, UND DAS GAB DEN AUSSCHLAG: Die Reglerspanne bestimmt, wie groß
-/// die Länder auf dem Schirm sein dürfen. B muss am oberen Anschlag neben A
-/// passen, und seine KANTE wächst mit der Wurzel des Verhältnisses. Bei einem
-/// Anschlag von 8 ist B dort 2,83-mal so breit wie A — A darf dann höchstens
-/// ein Viertel der Breite belegen und ist auf einem 412er-Schirm rund 70
-/// Pixel groß. Gerendert sah das aus wie zwei Briefmarken in einer leeren
-/// Fläche: Bei einem normalen Verhältnis blieben zwei Drittel der Bühne leer.
+///  - DER MESS-BEREICH muss jede Antwort und jeden vernünftigen Tipp fassen,
+///    mit Luft zum Anschlag. Die Paarauswahl (Phase 2) lässt Paare bis 3,5:1
+///    zu; läge der Anschlag knapp darüber, verriete schon die Position ein
+///    Extrem-Paar. Bei 8 bleibt nach beiden Seiten mehr als eine Verdopplung
+///    Abstand.
+///  - DIE ANZEIGE muss lesbar bleiben. Beide Länder teilen sich den Platz
+///    (siehe [buehneMasse]); je extremer das Verhältnis, desto kleiner wird
+///    das kleinere. Exakt bis ×8 hieße eine Kante von 35 % der größeren —
+///    bei ungünstigen Formen auf 320 Pixeln ein Fleck.
+const double kVerhaeltnisMin = 1 / 8;
+const double kVerhaeltnisMax = 8;
+
+/// Bis hierher (und ab dem Kehrwert) zeichnet die Bühne das Verhältnis
+/// EXAKT.
 ///
-/// Bei einem Anschlag von 5 ist B dort nur noch 2,24-mal so breit, A bekommt
-/// rund 100 Pixel, und eine typische Runde füllt die Bühne.
+/// ×4 und nicht ×3: Zwei Übungspaare liegen knapp jenseits von 3:1
+/// (Italien/Österreich ×0,28, Island/Finnland ×3,29), und die Paarauswahl
+/// lässt bis 3,5:1 zu. Bei einer Schwelle von 3 führe die Auflösung bei
+/// solchen Paaren eine gedämpfte Größe an — das Bild zeigte nicht das
+/// Verhältnis, nach dem die Punkte vergeben werden. Mit 4 liegt jede
+/// mögliche Wahrheit im exakten Bereich; gedämpft wird nur, was ein Spieler
+/// über die Wahrheit hinaus zieht.
+const double kAnzeigeExaktBis = 4;
+
+/// Was die Bühne am Anschlag (×8 bzw. ×1/8) zeichnet.
 ///
-/// Der Preis ist ehrlich zu benennen: Paare jenseits von 3,5:1 fallen aus dem
-/// Spiel. Das sind genau die, bei denen ein Mensch ohnehin nur noch "viel
-/// größer" sagen kann — der Spielwert liegt im Bereich, in dem man sich
-/// wirklich entscheiden muss.
-const double kVerhaeltnisMin = 1 / 5;
-const double kVerhaeltnisMax = 5;
+/// Gewählt so, dass ×8 sichtbar größer ist als ×5 (gut ein Drittel mehr Fläche),
+/// das kleinere Land aber auf 320 Pixeln nicht unter [kMindestKante] fällt.
+const double kAnzeigeAmAnschlag = 6.5;
+
+/// Das Verhältnis, das die Bühne zeichnet.
+///
+/// ══ DIE KURVE ══════════════════════════════════════════════════════════════
+///
+/// Gerechnet auf der logarithmischen Achse, x = ln(Verhältnis), s = ln 4:
+///
+///     |x| ≤ s:   y = x                              (exakt)
+///     |x| > s:   y = s + ln(1 + k·(|x| − s)) / k    (gedämpft)
+///
+/// Die gedämpfte Hälfte beginnt mit Steigung 1 — es gibt keinen Knick an
+/// der Schwelle, das Bild wird nicht plötzlich träge — und flacht danach
+/// immer weiter ab, ohne je null zu werden: Jede Reglerbewegung bis zum
+/// Anschlag verändert das Bild. Ein harter Deckel ließ hier zuvor alles
+/// einfrieren, und ein Regler, der nichts bewirkt, fühlt sich defekt an.
+///
+/// k wird nicht von Hand gesetzt, sondern so bestimmt, dass der Anschlag
+/// genau [kAnzeigeAmAnschlag] zeigt ([_daempfung]). Gespiegelt am unteren
+/// Ende: ×1/8 zeigt 1/6,5.
+///
+///     Regler   ×1   ×3   ×4    ×5    ×6    ×7    ×8
+///     Bühne    ×1   ×3   ×4   ×4,9  ×5,5  ×6,1  ×6,5
+///
+/// (Die Zahlen prüft ein Test gegen die Kurve.)
+double anzeigeVerhaeltnis(double v) {
+  if (v <= 0) return v;
+  final x = log(v);
+  final s = log(kAnzeigeExaktBis);
+  if (x.abs() <= s) return v;
+  final y = s + _daempfe(x.abs() - s, _daempfung);
+  return exp(x.isNegative ? -y : y);
+}
+
+double _daempfe(double u, double k) => log(1 + k * u) / k;
+
+/// Die Dämpfung k, bei der der Anschlag genau [kAnzeigeAmAnschlag] zeigt.
+/// Per Bisektion: [_daempfe] fällt in k streng monoton.
+final double _daempfung = () {
+  final u = log(kVerhaeltnisMax / kAnzeigeExaktBis);
+  final ziel = log(kAnzeigeAmAnschlag / kAnzeigeExaktBis);
+  var lo = 1e-6, hi = 100.0;
+  for (var i = 0; i < 80; i++) {
+    final mitte = (lo + hi) / 2;
+    if (_daempfe(u, mitte) > ziel) {
+      lo = mitte;
+    } else {
+      hi = mitte;
+    }
+  }
+  return (lo + hi) / 2;
+}();
 
 /// Reglerstufen. 500 wie bei den logarithmischen Kategorien des großen
 /// Schätzens ([SkalaService] kennt dieselbe Zahl) — das sind 0,55 % Unterschied
@@ -100,7 +164,8 @@ String formatiereVerhaeltnis(double v) {
   final geputzt = s.contains('.')
       ? s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
       : s;
-  return '×${geputzt.replaceAll('.', ',')}';
+  // Komma im Deutschen, Punkt im Englischen — wie überall sonst in der App.
+  return '×${LocaleService.istEnglisch ? geputzt : geputzt.replaceAll('.', ',')}';
 }
 
 /// Die Striche unter dem Regler: die Zweierpotenzen lang, die Zwischenwerte
@@ -109,9 +174,9 @@ String formatiereVerhaeltnis(double v) {
 /// Zweierpotenzen, weil das die Sprache dieses Spiels ist — halb, gleich,
 /// doppelt. Auf der Log-Achse sitzen sie zudem in gleichmäßigen Abständen,
 /// die Skala wirkt dadurch wie ein Lineal und nicht wie ein Zufallsmuster.
-List<double> reglerMarkenLang() => const [1 / 4, 1 / 2, 1, 2, 4];
+List<double> reglerMarkenLang() => const [1 / 8, 1 / 4, 1 / 2, 1, 2, 4, 8];
 List<double> reglerMarkenKurz() => const [
-      1 / 5, 1 / 3, 2 / 3, 1.5, 3, 5,
+      1 / 6, 1 / 3, 2 / 3, 1.5, 3, 6,
     ];
 
 // ── Übungspaare ──────────────────────────────────────────────────────────────
@@ -164,6 +229,11 @@ const List<LaenderPaar> kUebungsPaare = [
 /// die beiden Tages-Challenges vergleichen lassen.
 const int kMaxPunkteProRunde = 100;
 
+/// Bezugsspanne der Bewertung als Faktor von unten nach oben: 25, also die
+/// frühere Reglerspanne 1/5 bis 5. Daran ist die Kurve kalibriert — siehe
+/// [punkteFuer]. Wer sie ändert, ändert die Strenge.
+const double kBewertungsSpanne = 25;
+
 /// Punkte für einen Tipp.
 ///
 /// Dieselbe Kurve wie beim großen Schätzen (100·e^(−dev/17), dort gegen die
@@ -183,49 +253,48 @@ const int kMaxPunkteProRunde = 100;
 /// Tabelle im Kommentar ist schlimmer als gar keine: Danach justiert jemand
 /// die Kurve.
 ///
-/// ══ DIE SPANNE BESTIMMT DIE STRENGE ════════════════════════════════════════
+/// ══ DIE STRENGE HÄNGT NICHT AM REGLER ══════════════════════════════════════
 ///
-/// [dev] ist ein ANTEIL AN DER REGLERLÄNGE, also hängt die Strenge direkt an
-/// [kVerhaeltnisMin]/[kVerhaeltnisMax]: Mit dem früheren Anschlag von 8 gab
-/// ein Faktor-2-Fehler noch 38 Punkte, mit 5 sind es 28. Wer die Spanne
-/// anfasst, verschiebt die Bewertung mit — der Test oben sagt es ihm.
+/// [dev] wird gegen eine FESTE Bezugsspanne gerechnet ([kBewertungsSpanne]),
+/// nicht gegen die Reglerlänge. Früher war es die Reglerlänge, und jede
+/// Änderung am Anschlag verschob still die Punkte: Mit einem Anschlag von 8
+/// gab ein Faktor-2-Fehler 38 Punkte, mit 5 nur 28. Jetzt lässt sich der
+/// Mess-Bereich weiten, ohne dass ein Tipp anders bewertet wird.
 ///
 /// 28 Punkte für "doppelt so groß geschätzt" ist streng, aber angemessen:
 /// Bei Paaren bis 3,5:1 ist der Unterschied zwischen ×1,5 und ×3 auf dem
 /// Schirm unübersehbar. Wer ihn verfehlt, hat nicht knapp daneben gelegen.
+///
+/// Gerechnet wird mit dem ECHTEN Reglerwert, nie mit dem, was die Bühne nach
+/// [anzeigeVerhaeltnis] zeichnet: Ein Tipp von ×7 bei einer Wahrheit von ×3
+/// ist schlechter als einer von ×5, auch wenn beide gleich aussehen.
 int punkteFuer(double tipp, double echt) {
-  final sk = verhaeltnisSkala();
-  final dev = sk.abstand(tipp, echt).clamp(0.0, 100.0);
+  if (tipp <= 0 || echt <= 0) return 0;
+  final dev = ((log(tipp) - log(echt)).abs() / log(kBewertungsSpanne) * 100)
+      .clamp(0.0, 100.0);
   return (kMaxPunkteProRunde * exp(-dev / 17))
       .round()
       .clamp(0, kMaxPunkteProRunde);
-}
-
-/// Der Abstand zwischen Tipp und Wahrheit als Faktor — immer ≥ 1.
-///
-/// Für die Ergebnis-Anzeige: "um das 1,8-fache daneben" sagt einem Spieler
-/// mehr als "17 % der Reglerlänge".
-double fehlerFaktor(double tipp, double echt) {
-  if (tipp <= 0 || echt <= 0) return 1;
-  final f = tipp / echt;
-  return f >= 1 ? f : 1 / f;
 }
 
 // ── Bühnenmaße ───────────────────────────────────────────────────────────────
 
 /// Waagerechter Abstand zwischen den beiden Umrissen, als Anteil der Breite.
 ///
-/// Großzügiger als nötig aussieht: Unter den Umrissen stehen die Ländernamen,
-/// und bei 0,06 liefen "Deutschland" und "Frankreich" ineinander, sobald B
-/// klein war. Der Abstand trennt nicht die Formen, sondern die Beschriftung.
-const double kBuehneLuecke = 0.10;
+/// Enger als früher (0,10): Die beiden stehen dichter beieinander, und der
+/// gewonnene Platz geht an die Umrisse. Die Ländernamen darunter weichen
+/// einander inzwischen selbst aus (SizeItUpMaler._namen), der Abstand muss
+/// sie nicht mehr trennen. Bei 0,06 bleibt auf 320 Pixeln ein klarer Spalt
+/// von rund 18 Pixeln.
+const double kBuehneLuecke = 0.06;
 
-/// Kleinste sichtbare Kantenlänge von Land B.
+/// Kleinste Kante, die das kleinere Land am Anschlag behalten muss.
 ///
-/// NUR ANZEIGE. Fällt B unter diesen Wert, wird es auf ihn angehoben, damit
-/// nicht ein unsichtbarer Punkt dasteht. Die Bewertung rechnet immer mit dem
-/// echten Reglerwert — siehe [SizeItUpMasse.bGedeckelt].
-const double kBMindestKante = 12.0;
+/// EIN PRÜFWERT, KEIN EINGRIFF. Früher wurde ein winziges B auf diese Größe
+/// angehoben — das verfälschte das Verhältnis, und genau das darf die Bühne
+/// nicht mehr. Stattdessen sorgt die gedämpfte Anzeige dafür, dass es gar nicht
+/// so weit kommt, und ein Test rechnet jedes Paar auf 320 Pixeln dagegen.
+const double kMindestKante = 12.0;
 
 /// Fläche eines projizierten Rings nach der Trapezformel.
 ///
@@ -251,42 +320,58 @@ double ringFlaeche(List<Offset> ring) {
 double ringeFlaeche(List<List<Offset>> ringe) =>
     ringe.fold(0.0, (s, r) => s + ringFlaeche(r));
 
-/// Die fertig gerechnete Bühne: wie groß A gezeichnet wird und wie groß B bei
-/// einem gegebenen Verhältnis.
+/// Die fertig gerechnete Bühne für EINE Reglerstellung.
 class SizeItUpMasse {
   /// Linearer Faktor für die Ringe von A.
   final double skalaA;
 
-  /// Linearer Faktor für die Ringe von B bei Verhältnis 1. Bei Verhältnis r
-  /// ist es `skalaB1 * sqrt(r)` — die FLÄCHE wächst mit r, die Kante mit
-  /// deren Wurzel.
-  final double skalaB1;
+  /// Linearer Faktor für die Ringe von B.
+  final double skalaB;
 
-  /// Wurde [skalaB1] angehoben, damit ein winziges B sichtbar bleibt?
-  final bool bGedeckelt;
+  /// Linearer Faktor für den stehengebliebenen Tipp — null vor dem Bestätigen.
+  final double? skalaTipp;
+
+  /// Das Verhältnis, das tatsächlich gezeichnet wird (nach der Dämpfung).
+  final double gezeigt;
+
+  /// Wird gerade gedämpft gezeichnet (jenseits von [kAnzeigeExaktBis])?
+  final bool gedaempft;
 
   const SizeItUpMasse({
     required this.skalaA,
-    required this.skalaB1,
-    required this.bGedeckelt,
+    required this.skalaB,
+    this.skalaTipp,
+    required this.gezeigt,
+    required this.gedaempft,
   });
 
-  /// Linearer Faktor für B beim Verhältnis [verhaeltnis].
-  double skalaBFuer(double verhaeltnis) => skalaB1 * sqrt(max(verhaeltnis, 0));
+  static const leer = SizeItUpMasse(
+      skalaA: 0, skalaB: 0, gezeigt: 1, gedaempft: false);
 }
 
-/// Rechnet die Bühne aus — EINMAL JE RUNDE, nicht je Reglerstellung.
+/// Rechnet die Bühne aus — JE REGLERSTELLUNG.
 ///
-/// ══ WARUM DAS DER KERN IST ═════════════════════════════════════════════════
+/// ══ GEMEINSAM EINGEPASST ═══════════════════════════════════════════════════
 ///
-/// Land A muss fest stehen, während B wächst und schrumpft; das ist die ganze
-/// Mechanik. Würde die Bühne auf die AKTUELLE Größe von B passen, änderte sich
-/// A bei jeder Fingerbewegung mit, und der Vergleich wäre wertlos.
+/// Beide Länder teilen sich den Platz. Das Paar wird als Ganzes so groß
+/// gezeichnet, wie die Bühne es zulässt: Wird B größer, rückt A optisch
+/// etwas zurück, wird B kleiner, wächst A nach. Das Verhältnis der beiden
+/// GEZEICHNETEN Flächen ist dabei immer exakt [verhaeltnis] (bis [kAnzeigeExaktBis]).
 ///
-/// Also wird der Platz für den SCHLIMMSTEN FALL gerechnet — B am oberen
-/// Anschlag des Reglers. Danach steht A fest, und B läuft bei keiner
-/// Reglerstellung über den Rand. Ein Deckel in der Anzeige wird dadurch zur
-/// reinen Absicherung statt zur Regel.
+/// Vorher stand A fest, und der Platz wurde für den schlimmsten Fall
+/// reserviert — B am Anschlag. Das hielt B zwar im Bild, ließ aber bei jeder
+/// normalen Runde den größten Teil der Bühne leer und machte beide Länder
+/// klein. Jetzt füllt jede Stellung die Bühne.
+///
+/// Weil der Faktor eine stetige Funktion des Reglers ist (ein Minimum aus
+/// Quotienten, die alle stetig in der Wurzel des Verhältnisses sind), atmet
+/// das Bild beim Ziehen gleichmäßig — es springt nicht.
+///
+/// ══ DER TIPP ZÄHLT MIT ═════════════════════════════════════════════════════
+///
+/// Nach dem Bestätigen steht der Tipp als Umriss neben der fahrenden
+/// Wahrheit. Eingepasst wird auf das GRÖSSERE der beiden B — sonst liefe ein
+/// zu groß geschätzter Tipp aus dem Bild, sobald die Wahrheit kleiner fährt.
 ///
 /// ══ WARUM ÜBER DIE FLÄCHE UND NICHT ÜBER DIE BOUNDING-BOX ══════════════════
 ///
@@ -296,61 +381,53 @@ class SizeItUpMasse {
 /// projizierte Fläche normiert: `1/sqrt(Fläche)` bringt ihn auf die Fläche 1,
 /// danach bestimmt allein der gewünschte Flächenanteil die Größe.
 ///
-/// [echtesVerhaeltnis] stammt aus den Flächenangaben des Datensatzes, nicht
+/// Das wahre Verhältnis stammt aus den Flächenangaben des Datensatzes, nicht
 /// aus der Geometrie — und das ist Absicht. Die gezeichneten Umrisse sind
 /// vereinfacht und um Exklaven und Kleinstinseln bereinigt; ihre Polygonfläche
 /// weicht dadurch um einige Prozent von der amtlichen Zahl ab. Weil beide
 /// Umrisse über ihre EIGENE Polygonfläche normiert werden und erst danach das
-/// Verhältnis aus dem Datensatz angelegt wird, zeigt das Bild exakt das
-/// Verhältnis, das auch bewertet wird. Andernfalls würde die Auflösung eine
-/// Größe anfahren, die nicht zur Punktzahl passt.
+/// Verhältnis angelegt wird, zeigt das Bild exakt das Verhältnis, das auch
+/// bewertet wird.
 SizeItUpMasse buehneMasse({
   required Size flaeche,
   required Rect bboxA,
   required Rect bboxB,
   required double flaecheProjA,
   required double flaecheProjB,
-  double maxVerhaeltnis = kVerhaeltnisMax,
+  required double verhaeltnis,
+  double? tipp,
 }) {
-  const leer = SizeItUpMasse(skalaA: 0, skalaB1: 0, bGedeckelt: false);
-  if (flaeche.width <= 0 || flaeche.height <= 0) return leer;
-  if (flaecheProjA <= 0 || flaecheProjB <= 0) return leer;
-  if (bboxA.width <= 0 || bboxA.height <= 0) return leer;
-  if (bboxB.width <= 0 || bboxB.height <= 0) return leer;
+  if (flaeche.width <= 0 || flaeche.height <= 0) return SizeItUpMasse.leer;
+  if (flaecheProjA <= 0 || flaecheProjB <= 0) return SizeItUpMasse.leer;
+  if (bboxA.width <= 0 || bboxA.height <= 0) return SizeItUpMasse.leer;
+  if (bboxB.width <= 0 || bboxB.height <= 0) return SizeItUpMasse.leer;
 
   // Schritt 1: Beide Umrisse auf die Fläche 1 bringen.
   final einheitA = 1 / sqrt(flaecheProjA);
   final einheitB = 1 / sqrt(flaecheProjB);
 
-  // Schritt 2: Der gemeinsame Hebel t. A bekommt die Fläche t², B am oberen
-  // Anschlag die Fläche maxVerhaeltnis·t²; die Kanten wachsen mit der Wurzel.
-  final bMax = sqrt(maxVerhaeltnis);
+  // Schritt 2: Die Dämpfung — nur fürs Bild, gemessen wird ungedämpft.
+  final gezeigt = anzeigeVerhaeltnis(verhaeltnis);
+  final tippGezeigt = tipp == null ? null : anzeigeVerhaeltnis(tipp);
+
+  // Schritt 3: Der gemeinsame Hebel t. A bekommt die Fläche t², B die Fläche
+  // gezeigt·t²; die Kanten wachsen mit der Wurzel. Platz braucht das größere
+  // der beiden B (Wahrheit oder Tipp).
+  final bWurzel = sqrt(max(gezeigt, tippGezeigt ?? 0));
   final luecke = flaeche.width * kBuehneLuecke;
-  final breitePro = bboxA.width * einheitA + bboxB.width * einheitB * bMax;
-  final hoeheProA = bboxA.height * einheitA;
-  final hoeheProB = bboxB.height * einheitB * bMax;
-  if (breitePro <= 0) return leer;
+  final breitePro = bboxA.width * einheitA + bboxB.width * einheitB * bWurzel;
+  final hoehePro =
+      max(bboxA.height * einheitA, bboxB.height * einheitB * bWurzel);
+  if (breitePro <= 0 || hoehePro <= 0) return SizeItUpMasse.leer;
 
-  final tBreite = (flaeche.width - luecke) / breitePro;
-  final tHoehe = min(flaeche.height / hoeheProA, flaeche.height / hoeheProB);
-  final t = min(tBreite, tHoehe);
-  if (t <= 0) return leer;
-
-  // Schritt 3: Der Sichtbarkeits-Boden für ein winziges B. Gemessen am
-  // unteren Anschlag — nur wenn B selbst dort noch unsichtbar wäre, wird
-  // angehoben.
-  var skalaB1 = einheitB * t;
-  final kanteBKlein =
-      max(bboxB.width, bboxB.height) * skalaB1 * sqrt(kVerhaeltnisMin);
-  var gedeckelt = false;
-  if (kanteBKlein < kBMindestKante && kanteBKlein > 0) {
-    skalaB1 *= kBMindestKante / kanteBKlein;
-    gedeckelt = true;
-  }
+  final t = min((flaeche.width - luecke) / breitePro, flaeche.height / hoehePro);
+  if (t <= 0) return SizeItUpMasse.leer;
 
   return SizeItUpMasse(
     skalaA: einheitA * t,
-    skalaB1: skalaB1,
-    bGedeckelt: gedeckelt,
+    skalaB: einheitB * t * sqrt(gezeigt),
+    skalaTipp: tippGezeigt == null ? null : einheitB * t * sqrt(tippGezeigt),
+    gezeigt: gezeigt,
+    gedaempft: gezeigt != verhaeltnis,
   );
 }

@@ -158,7 +158,7 @@ IconData iconFuerAbzeichen(String id) {
   if (id.startsWith('punkte_preis_')) return Icons.attach_money_rounded;
   if (id.startsWith('punkte_higher_lower_')) return Icons.swap_vert_rounded;
   if (id.startsWith('punkte_ranking_game_')) return Icons.leaderboard_rounded;
-  if (id.startsWith('punkte_portfolio_')) return Icons.show_chart_rounded;
+  if (id.startsWith('punkte_size_it_up_')) return Icons.straighten_rounded;
   return Icons.star_rounded;
 }
 

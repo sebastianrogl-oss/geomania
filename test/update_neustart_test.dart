@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:geomania/services/spielstand_altlasten.dart';
 import 'package:geomania/services/abzeichen_service.dart';
 import 'package:geomania/services/update_neustart_service.dart';
 import 'package:geomania/services/urgestein_service.dart';
@@ -20,6 +21,7 @@ void main() {
   Future<void> appStart() async {
     await UrgesteinService.pruefeBeimStart();
     await UpdateNeustartService.pruefeBeimStart();
+    await SpielstandAltlasten.aufraeumen();
   }
 
   Future<Set<String>> abzeichen() => AbzeichenService.getFreigeschaltete();

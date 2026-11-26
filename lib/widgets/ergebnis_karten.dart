@@ -57,7 +57,7 @@ const Color _kAkzent = Color(0xFF4A9E4A);
 ///
 /// [mindestens] ist voreingestellt 2: Eine Karte mit einer einzigen Zeile
 /// wäre kein Kartenstapel mehr, sondern eine Diashow. Wo eine „Zeile" selbst
-/// schon ein grosser Block ist — die Länderkarten im Portfolio etwa —, darf
+/// schon ein grosser Block ist, darf
 /// der Aufrufer auf 1 heruntergehen; dort ist eine Karte je Block genau
 /// richtig.
 int wischZeilenProKarte(

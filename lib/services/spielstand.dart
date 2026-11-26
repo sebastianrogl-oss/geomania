@@ -16,8 +16,8 @@
 ///
 /// Es gibt zwei Ausnahmen, bei denen ein Wert auch FALLEN kann. Sie tragen
 /// deshalb ihren eigenen Zeitstempel und werden als Einheit übernommen:
-/// die Tages-Serie (mit `lp_letzte_akt`) und das Portfolio-Kapital (mit
-/// `pf_letzter_spieltag`).
+/// die Tages-Serie (mit `lp_letzte_akt`). (Die zweite, das Portfolio-
+/// Kapital, ist mit dem Portfolio entfallen.)
 ///
 /// ══ WAS NICHT ÜBERTRAGEN WIRD ════════════════════════════════════════════
 ///
@@ -62,15 +62,11 @@ const List<String> kMaxPraefixe = [
   'lp_gesamt_richtig',
   'sterne_ausgegeben',
   'ch_rekord_',
-  'ch_rekord_prozent_',
   'streak_',
   'besteStreak_',
   'anzahlGespielt_',
   'summePunkte_',
   'letzterSpieltag_',
-  'pf_rekord_kapital',
-  'pf_streak',
-  'pf_stil_',
   'streak_ziel_stationen',
   // Das zuletzt gefeierte Streak-Ziel. Der generische 'streak_'-Präfix oben
   // würde es mit erfassen — hier trotzdem beim Namen genannt, weil das
@@ -100,11 +96,22 @@ const List<String> kVereinigungPraefixe = [
 /// Schlüssel, die als Einheit mit ihrem Zeitstempel übernommen werden —
 /// hier kann ein Wert auch fallen.
 const List<String> kEinheitStreak = ['lp_streak', 'lp_letzte_akt'];
-const List<String> kEinheitPortfolio = [
-  'pf_kapital',
-  'pf_verlauf',
-  'pf_letzter_spieltag',
-];
+/// Schlüssel, die beim Zusammenführen VERWORFEN werden — Überreste
+/// entfernter Spiele.
+///
+/// Nur aus den Listen zu streichen reicht nicht: Ein unbekannter Schlüssel
+/// wird beim Zusammenführen behalten ("die vorhandene Seite gewinnt", siehe
+/// unten). Ein alter Cloud-Stand mit Portfolio-Feldern würde sie so bei jeder
+/// Synchronisation wieder auf das Gerät und zurück in die Cloud tragen.
+/// Ausdrücklich verworfen, verschwinden sie beim nächsten Sichern aus der
+/// Cloud. Auf dem Gerät räumt [SpielstandAltlasten] sie ab.
+///
+/// 'pf_' war das Portfolio (Kapital, Verlauf, Rekord, Spielstil),
+/// 'ch_rekord_prozent_' sein Rendite-Rekord in Prozent. Die
+/// Challenge-Zähler mit der ID 'portfolio' ('ch_rekord_portfolio',
+/// 'spieltage_portfolio', …) bleiben stehen: Sie fallen unter allgemeine
+/// Präfixe, sind klein und tun niemandem weh.
+const List<String> kVerworfenePraefixe = ['pf_', 'ch_rekord_prozent_'];
 
 /// Das Streak-Ziel. Kein Zeitstempel nötig: Der Stand selbst ist einbahnig
 /// (offen → später → erledigt), und die weiter fortgeschrittene Seite bringt
@@ -123,7 +130,6 @@ List<String> get syncPraefixe => [
       ...kMaxPraefixe,
       ...kVereinigungPraefixe,
       ...kEinheitStreak,
-      ...kEinheitPortfolio,
       ...kEinheitZiel,
       kProfilbild,
     ];
@@ -256,7 +262,7 @@ Map<String, dynamic> spielstandZusammenfuehren(
   for (final schluessel in alleSchluessel) {
     // Die Einheiten werden unten am Stück behandelt.
     if (kEinheitStreak.contains(schluessel) ||
-        kEinheitPortfolio.contains(schluessel) ||
+        _passt(schluessel, kVerworfenePraefixe) ||
         kEinheitZiel.contains(schluessel)) {
       continue;
     }
@@ -281,7 +287,6 @@ Map<String, dynamic> spielstandZusammenfuehren(
   }
 
   _uebernimmStreak(a, b, ergebnis);
-  _uebernimmPortfolio(a, b, ergebnis);
   _uebernimmZiel(a, b, ergebnis);
 
   return ergebnis;
@@ -308,7 +313,7 @@ Object? _groesseres(Object? a, Object? b) {
 /// von der Reihenfolge der Argumente, und jedes Zusammenführen erzeugte einen
 /// neuen Schreibvorgang, obwohl sich inhaltlich nichts geändert hat.
 ///
-/// Listen, in denen die Reihenfolge etwas bedeutet (der Portfolio-Verlauf,
+/// Listen, in denen die Reihenfolge etwas bedeutet (etwa
 /// die feste Ziehreihenfolge), laufen bewusst NICHT über diese Regel.
 List<String> _vereinigt(Object? a, Object? b) {
   final raus = <String>{};
@@ -346,29 +351,6 @@ void _uebernimmStreak(
     }
   }
   for (final k in kEinheitStreak) {
-    if (gewinner.containsKey(k)) ergebnis[k] = gewinner[k];
-  }
-}
-
-/// Kapital und Verlauf gehören zusammen und können fallen — es zählt der
-/// jüngere Spieltag. Der REKORD ist davon unberührt, er läuft oben über die
-/// Maximum-Regel.
-void _uebernimmPortfolio(
-  Map<String, dynamic> a,
-  Map<String, dynamic> b,
-  Map<String, dynamic> ergebnis,
-) {
-  final tagA = a['pf_letzter_spieltag'] as String?;
-  final tagB = b['pf_letzter_spieltag'] as String?;
-  final Map<String, dynamic> gewinner;
-  if (tagA == null) {
-    gewinner = b;
-  } else if (tagB == null) {
-    gewinner = a;
-  } else {
-    gewinner = tagA.compareTo(tagB) >= 0 ? a : b;
-  }
-  for (final k in kEinheitPortfolio) {
     if (gewinner.containsKey(k)) ergebnis[k] = gewinner[k];
   }
 }

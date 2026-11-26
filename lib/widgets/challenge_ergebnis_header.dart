@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/challenge_panel_signal.dart';
 
 /// Einheitliche obere Zeile für die Ergebnis-Screens ALLER Tages-Challenges
-/// (Das große Schätzen, Higher/Lower, Ranking-Quiz, Portfolio): Zurück-Button
+/// (Das große Schätzen, Higher/Lower, Ranking-Quiz, Size It Up): Zurück-Button
 /// links, Titel + optional Kategorie darunter zentriert — ersetzt die vorher
 /// je Challenge unterschiedlichen "Sprüche" (z.B. "Spiel vorbei!",
 /// "Ausgezeichnet!") und Kopfzeilen.

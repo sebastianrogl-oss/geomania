@@ -43,7 +43,7 @@ void main() {
     await _ladePoppins();
     ringe = await ladeGeoRinge();
     await ladeFeineUmrisse(
-        ringe, const ['DE', 'FR', 'CL', 'NP', 'ID', 'MN', 'IS', 'PT']);
+        ringe, const ['DE', 'FR', 'CL', 'NP', 'ID', 'MN', 'IS', 'PT', 'NZ']);
   });
 
   Future<void> buehne(WidgetTester tester, String a, String b,
@@ -101,13 +101,15 @@ void main() {
 
   /// Baut den Screen auf und wartet, bis die Umrisse stehen.
   Future<void> screen(WidgetTester tester, double breite, double hoehe,
-      double skala) async {
+      double skala,
+      {List<LaenderPaar> paare = kUebungsPaare,
+      double startVerhaeltnis = 1}) async {
     // Die Umrisse VOR dem Aufbau in den Zwischenspeicher holen: Danach ist
     // der Ladevorgang im Screen nur noch ein Microtask, und der Ladekringel
     // steht nie lange genug, um pump() zu beschäftigen.
     await tester.runAsync(() async {
       final r = await ladeGeoRinge();
-      await ladeFeineUmrisse(r, const ['DE', 'FR']);
+      await ladeFeineUmrisse(r, {for (final p in paare) ...[p.$1, p.$2]});
     });
     tester.view.devicePixelRatio = 2.0;
     tester.view.physicalSize = Size(breite * 2, hoehe * 2);
@@ -120,7 +122,9 @@ void main() {
       ),
       child: MaterialApp(
         theme: ThemeData(fontFamily: 'Poppins'),
-        home: const SizeItUpScreen(),
+        home: SizeItUpScreen(
+            key: ValueKey((paare, startVerhaeltnis)),
+            paare: paare, startVerhaeltnis: startVerhaeltnis),
       ),
     ));
     // DIE UMRISSE WERDEN IM SCREEN SELBST GELADEN, und das geht nur im
@@ -142,6 +146,59 @@ void main() {
       await screen(tester, breite, hoehe, skala);
       await expectLater(
           find.byType(SizeItUpScreen), matchesGoldenFile('bilder/$name.png'));
+    }
+  });
+
+  testWidgets('Die Dämpfung: ×1, ×3, ×5, ×8', (tester) async {
+    // Zwischen ×5 und ×8 muss sich sichtbar etwas tun — früher fror die
+    // Anzeige dort ein. Deutschland/Frankreich auf Handygröße, dazu
+    // Neuseeland/Chile (das lange dünne Land, an dem B einst aus dem Bild
+    // lief) auf 320 Pixeln.
+    for (final (breite, hoehe, paar, kuerzel) in [
+      (412.0, 915.0, ('DE', 'FR'), 'de_fr'),
+      (320.0, 568.0, ('NZ', 'CL'), 'klein_nz_cl'),
+    ]) {
+      for (final (v, name) in [
+        (1.0, 'x1'), (3.0, 'x3'), (5.0, 'x5'), (8.0, 'x8'),
+        (1 / 8, 'x1_8'),
+      ]) {
+        await screen(tester, breite, hoehe, 1.0,
+            paare: [paar], startVerhaeltnis: v);
+        await expectLater(find.byType(SizeItUpScreen),
+            matchesGoldenFile('bilder/daempfung_${kuerzel}_$name.png'));
+      }
+    }
+  });
+
+  testWidgets('Die Auflösung: grüner Tipp, graue Wahrheit', (tester) async {
+    for (final (breite, hoehe, paar, tipp, name) in [
+      // Wahrheit (×3,29) GRÖSSER als der Tipp: Grau ragt über Grün hinaus.
+      (412.0, 915.0, ('IS', 'FI'), 1.5, 'aufloesung_is_fi_zu_klein'),
+      // Wahrheit (×1,54) KLEINER als der Tipp: Grau liegt auf dem Grün.
+      (412.0, 915.0, ('DE', 'FR'), 3.0, 'aufloesung_de_fr_zu_gross'),
+      // Wahrheit ×0,28, Tipp weit daneben, auf 320 Pixeln.
+      (320.0, 568.0, ('IT', 'AT'), 2.6, 'aufloesung_klein_it_at'),
+      // Tipp am Anschlag, große Wahrheit — der Rahmen muss halten.
+      (320.0, 568.0, ('NZ', 'CL'), kVerhaeltnisMin,
+        'aufloesung_klein_nz_cl_anschlag'),
+    ]) {
+      await screen(tester, breite, hoehe, 1.0,
+          paare: [paar], startVerhaeltnis: tipp);
+      final knopf = find.byKey(const ValueKey('size_it_up_knopf'));
+      // Auf 320 Pixeln liegt der Knopf unterhalb des Sichtbaren.
+      await tester.ensureVisible(knopf);
+      await tester.pump();
+      await tester.tap(knopf);
+      await tester.pump();
+      if (name == 'aufloesung_is_fi_zu_klein') {
+        // Ein Bild mitten in der Fahrt: Grau unterwegs, Grün steht.
+        await tester.pump(const Duration(milliseconds: 110));
+        await expectLater(find.byType(SizeItUpScreen),
+            matchesGoldenFile('bilder/${name}_unterwegs.png'));
+      }
+      await tester.pump(const Duration(milliseconds: 1200));
+      await expectLater(find.byType(SizeItUpScreen),
+          matchesGoldenFile('bilder/$name.png'));
     }
   });
 

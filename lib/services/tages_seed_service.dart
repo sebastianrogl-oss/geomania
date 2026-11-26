@@ -9,9 +9,6 @@ class TagesSeedService {
       'preis': 0,
       'higher_lower': 1000,
       'ranking_game': 2000,
-      'portfolio': 3000,
-      'portfolio_trend': 3500,
-      'portfolio_gewichtung': 4000,
     };
     return heutigerSeed + (offsets[challenge] ?? 0);
   }

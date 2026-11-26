@@ -54,7 +54,7 @@ void main() {
   test('Mehrere Challenges am selben Tag zählen ebenfalls nur einmal',
       () async {
     await letzteAktivitaetVor(1, streakStand: 2);
-    for (final id in ['preis', 'higher_lower', 'ranking_game', 'portfolio']) {
+    for (final id in ['preis', 'higher_lower', 'ranking_game', 'size_it_up']) {
       await DailyChallenge.markDone(id);
     }
     expect(await streak(), 3);
@@ -62,7 +62,7 @@ void main() {
 
   test('Nach einer Lücke fängt der Streak wieder bei 1 an', () async {
     await letzteAktivitaetVor(3, streakStand: 12);
-    await DailyChallenge.markDone('portfolio');
+    await DailyChallenge.markDone('size_it_up');
     expect(await streak(), 1,
         reason: 'Drei Tage Pause reissen die Serie — auch über eine '
             'Challenge');
@@ -71,7 +71,7 @@ void main() {
   test('Alle vier Challenges gehen denselben Weg', () async {
     // markDone ist der einzige Aufrufpunkt für alle vier. Käme eine davon
     // auf einem eigenen Weg an, fehlte ihr der Streak-Tag.
-    for (final id in ['preis', 'higher_lower', 'ranking_game', 'portfolio']) {
+    for (final id in ['preis', 'higher_lower', 'ranking_game', 'size_it_up']) {
       SharedPreferences.setMockInitialValues({});
       await letzteAktivitaetVor(1, streakStand: 1);
       await DailyChallenge.markDone(id);

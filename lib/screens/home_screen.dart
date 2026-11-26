@@ -9,7 +9,6 @@ import '../services/challenge_panel_signal.dart';
 import '../services/challenge_rekord_service.dart';
 import '../services/daily_challenge.dart';
 import '../services/fortschritt_service.dart';
-import '../services/portfolio_service.dart';
 import '../services/profilbild_service.dart';
 import '../services/knopf_rueckmeldung.dart';
 import '../services/scroll_signal.dart';
@@ -26,8 +25,7 @@ import '../widgets/streak_flamme.dart';
 import 'streak_ziel_screen.dart';
 import 'challenge_start_screen.dart';
 import 'higher_lower_screen.dart';
-import 'portfolio/portfolio_ergebnis_ansicht_screen.dart';
-import 'portfolio_screen.dart';
+import 'size_it_up_screen.dart';
 import 'preis_schaetzen_screen.dart';
 import 'ranking_game_screen.dart';
 import 'station_quiz_screen.dart';
@@ -417,17 +415,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               null,
         );
         break;
-      case 'portfolio':
+      case kSizeItUpId:
         screen = ChallengeStartScreen(
-          farbe: const Color(0xFF4A90D9),
-          logoAsset: 'assets/icons/challenge_portfolio.png',
-          fallbackIcon: Icons.business_center,
-          titel: t('Portfolio'),
-          startDatum: kChallengesStartDatum,
-          spielScreenBuilder: (_) => const PortfolioScreen(),
-          ergebnisScreenBuilder: (_) => const PortfolioErgebnisAnsichtScreen(),
+          farbe: kSizeItUpFarbe,
+          logoAsset: 'assets/icons/Size_it_up_logo.png',
+          fallbackIcon: Icons.straighten_rounded,
+          titel: 'Size It Up',
+          startDatum: kSizeItUpStartDatum,
+          spielScreenBuilder: (_) => const SizeItUpScreen(),
+          ergebnisScreenBuilder: (_) => const SizeItUpScreen(nurAnsicht: true),
           istHeuteGespielt: () async =>
-              (await PortfolioService.ladeStatus()).heuteGespielt,
+              (await ChallengeRekordService.getHeutigePunkte(kSizeItUpId)) !=
+              null,
         );
         break;
       default:
@@ -2110,11 +2109,11 @@ class _ChallengePanelState extends State<_ChallengePanel> {
       bg: Color(0xFF7C3AED),
     ),
     (
-      id: 'portfolio',
-      asset: 'assets/icons/challenge_portfolio.png',
-      emoji: '💼',
-      title: 'Portfolio des Tages',
-      bg: Color(0xFF4A90D9),
+      id: kSizeItUpId,
+      asset: 'assets/icons/Size_it_up_logo.png',
+      emoji: '📏',
+      title: 'Size It Up',
+      bg: kSizeItUpFarbe,
     ),
   ];
 

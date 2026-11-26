@@ -15,8 +15,7 @@ void main() {
       'abzeichen_freigeschaltet': ['streak_3', 'streak_7'],
       'lp_streak': 12,
       'lp_letzte_akt': '2026-08-30T10:00:00.000',
-      'pf_kapital': 1450.0,
-      'pf_letzter_spieltag': '2026-08-30',
+      'summePunkte_preis': 1450.0,
     };
 
     test('Gerät voll, Cloud leer', () {
@@ -25,7 +24,7 @@ void main() {
       expect(raus['lp_gesamt_richtig'], 128);
       expect(raus['abzeichen_freigeschaltet'], ['streak_3', 'streak_7']);
       expect(raus['lp_streak'], 12);
-      expect(raus['pf_kapital'], 1450.0);
+      expect(raus['summePunkte_preis'], 1450.0);
     });
 
     test('Cloud voll, Gerät leer — dieselbe Antwort', () {
@@ -33,7 +32,7 @@ void main() {
       expect(raus['lp_s_done_europa_1_01'], true);
       expect(raus['lp_gesamt_richtig'], 128);
       expect(raus['lp_streak'], 12);
-      expect(raus['pf_kapital'], 1450.0);
+      expect(raus['summePunkte_preis'], 1450.0);
     });
 
     test('Zwei leere Stände ergeben einen leeren Stand', () {
@@ -165,22 +164,26 @@ void main() {
     });
   });
 
-  group('PORTFOLIO: Kapital folgt dem jüngeren Spieltag', () {
-    test('das Kapital des jüngeren Tages gewinnt, auch wenn es kleiner ist', () {
+  group('VERWORFEN: Überreste des entfernten Portfolios', () {
+    // Ein alter Cloud-Stand trägt noch Portfolio-Felder. Behielte die
+    // Zusammenführung sie als "unbekannt", wanderten sie bei jeder
+    // Synchronisation zurück aufs Gerät und wieder in die Cloud.
+    test('pf_* fällt heraus — von beiden Seiten', () {
       final raus = spielstandZusammenfuehren(
-        {'pf_kapital': 5000.0, 'pf_verlauf': ['1000', '5000'], 'pf_letzter_spieltag': '2026-07-01'},
-        {'pf_kapital': 900.0, 'pf_verlauf': ['1000', '900'], 'pf_letzter_spieltag': '2026-08-30'},
+        {'pf_kapital': 5000.0, 'pf_verlauf': ['1000', '5000'], 'lp_gesamt_richtig': 3},
+        {'pf_rekord_kapital': 1200.0, 'pf_stil_tage': 4},
       );
-      expect(raus['pf_kapital'], 900.0);
-      expect(raus['pf_verlauf'], ['1000', '900']);
+      expect(raus.keys.where((k) => k.startsWith('pf_')), isEmpty);
+      expect(raus['lp_gesamt_richtig'], 3, reason: 'der Rest bleibt unberührt');
     });
 
-    test('der Rekord bleibt davon unberührt — er läuft über das Maximum', () {
+    test('der Rendite-Rekord in Prozent fällt ebenfalls heraus', () {
       final raus = spielstandZusammenfuehren(
-        {'pf_rekord_kapital': 5000.0, 'pf_letzter_spieltag': '2026-07-01'},
-        {'pf_rekord_kapital': 1200.0, 'pf_letzter_spieltag': '2026-08-30'},
+        {'ch_rekord_prozent_portfolio': 12.5, 'ch_rekord_preis': 400},
+        {},
       );
-      expect(raus['pf_rekord_kapital'], 5000.0);
+      expect(raus.containsKey('ch_rekord_prozent_portfolio'), isFalse);
+      expect(raus['ch_rekord_preis'], 400);
     });
   });
 
@@ -219,8 +222,7 @@ void main() {
       'abzeichen_freigeschaltet': ['a'],
       'lp_streak': 4,
       'lp_letzte_akt': '2026-08-30T10:00:00.000',
-      'pf_kapital': 1100.0,
-      'pf_letzter_spieltag': '2026-08-30',
+      'summePunkte_preis': 1100.0,
       'streak_ziel_stand': 'erledigt',
       'streak_ziel_tage': 14,
     };
@@ -230,8 +232,7 @@ void main() {
       'abzeichen_freigeschaltet': ['b'],
       'lp_streak': 2,
       'lp_letzte_akt': '2026-08-28T10:00:00.000',
-      'pf_kapital': 800.0,
-      'pf_letzter_spieltag': '2026-08-28',
+      'summePunkte_preis': 800.0,
       'streak_ziel_stand': 'spaeter',
     };
 

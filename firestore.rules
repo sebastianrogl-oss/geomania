@@ -92,21 +92,18 @@ service cloud.firestore {
             || resource.data.erstelltAm < request.time - duration.value(14, 'd'));
     }
 
-    // Portfolio Alltime-Rangliste: jeder angemeldete Nutzer darf lesen,
-    // aber nur seinen eigenen Eintrag schreiben.
+    // Portfolio Alltime-Rangliste: STILLGELEGT. Das Portfolio ist durch
+    // Size It Up ersetzt; niemand liest oder schreibt hier mehr.
+    //
+    // Übrig bleibt NUR das Löschen des eigenen Eintrags, und das mit Absicht:
+    // Die Kontolöschung (RanglisteService.loescheEintraegeVon) löscht ihn in
+    // einem Batch mit den Ranglisten-Einträgen. Fehlte die Regel, schlüge
+    // der ganze Batch fehl — auch bei Spielern, die noch eine ältere App-
+    // Version haben, die den Eintrag ebenfalls löscht.
+    //
+    // Der Block kann ganz raus, wenn die Sammlung in der Konsole gelöscht ist
+    // UND keine App-Version mehr im Umlauf ist, die sie anspricht.
     match /portfolio_alltime/{uid} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.data.uid == uid;
-
-      // Löschen braucht eine EIGENE Regel, auch wenn `write` in Firestore
-      // create, update UND delete umfasst: Bei einem delete gibt es kein
-      // eingehendes Dokument, `request.resource` ist null — die Bedingung
-      // request.resource.data.uid == uid oben ist damit nie erfüllbar. Der
-      // Alltime-Eintrag war deshalb faktisch unlöschbar und überlebte die
-      // Kontolöschung; anders als die Tages-Ranglisten hat er nicht einmal
-      // ein Rollfenster, das ihn irgendwann abgeräumt hätte.
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 

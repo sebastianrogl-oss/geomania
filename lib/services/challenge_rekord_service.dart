@@ -34,24 +34,6 @@ class ChallengeRekordService {
     return false;
   }
 
-  // ── Prozentwert PASSEND zum Rekord (aktuell nur Portfolio: Tages-Rendite in
-  // % neben dem absoluten Dollar-Rekord) ─────────────────────────────────────
-
-  static String _rekordProzentKey(String id) => 'ch_rekord_prozent_$id';
-
-  /// Wird NUR gemeinsam mit einem neuen Rekord aufgerufen (siehe
-  /// setzeFallsBesser-Rückgabewert), damit der gespeicherte Prozentwert immer
-  /// zum selben Tag/Ereignis gehört wie der Dollar-Rekord.
-  static Future<void> setzeRekordProzent(String id, double prozent) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_rekordProzentKey(id), prozent);
-  }
-
-  static Future<double?> getRekordProzent(String id) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getDouble(_rekordProzentKey(id));
-  }
-
   static Future<int?> getHeutigePunkte(String id) async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(_heuteKey(id));
@@ -112,8 +94,7 @@ class ChallengeRekordService {
 
   // ── Spieltage-Historie PRO Challenge (für den 7-Tage-Verlaufsstreifen) ─────
   //
-  // Einheitlicher Mechanismus für alle 4 Challenges (auch Portfolio, dessen
-  // eigener "verlauf" nicht datumsgenau ist) — Datum wird nur bei
+  // Einheitlicher Mechanismus für alle 4 Challenges — Datum wird nur bei
   // tatsächlichem Abschluss vermerkt (über DailyChallenge.markDone()).
 
   static String _spieltageKey(String id) => 'spieltage_$id';
@@ -159,7 +140,7 @@ class ChallengeRekordService {
   static String _summeKey(String id) => 'summePunkte_$id';
 
   /// Erhöht die laufende Summe um den bei diesem Abschluss erzielten Wert
-  /// (Punkte bei Preis/HigherLower/Ranking, Tages-Rendite in % bei Portfolio).
+  /// (Punkte; bei Higher/Lower die Serie).
   /// Ø = Summe / Anzahl gespielt.
   static Future<void> summeErhoehen(String id, double wert) async {
     final prefs = await SharedPreferences.getInstance();

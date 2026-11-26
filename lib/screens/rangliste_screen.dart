@@ -4,7 +4,6 @@ import '../services/locale_service.dart';
 import '../services/profilbild_service.dart';
 import '../services/knopf_rueckmeldung.dart';
 import '../services/rangliste_service.dart';
-import '../utils/portfolio_format.dart';
 import '../theme/app_theme.dart';
 
 const _kMonatsnamenDe = [
@@ -16,21 +15,21 @@ const _kMonatsnamenEn = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-enum _Challenge { schaetzen, higherlower, ranking, portfolio }
+enum _Challenge { schaetzen, higherlower, ranking, sizeitup }
 
 extension _ChallengeX on _Challenge {
   String get id => switch (this) {
         _Challenge.schaetzen => 'schaetzen',
         _Challenge.higherlower => 'higherlower',
         _Challenge.ranking => 'ranking',
-        _Challenge.portfolio => 'portfolio',
+        _Challenge.sizeitup => 'sizeitup',
       };
 
   String get label => switch (this) {
         _Challenge.schaetzen => t('Schätzen'),
         _Challenge.higherlower => 'Higher/Lower',
         _Challenge.ranking => 'Ranking',
-        _Challenge.portfolio => 'Portfolio',
+        _Challenge.sizeitup => 'Size It Up',
       };
 }
 
@@ -43,16 +42,11 @@ class RanglisteScreen extends StatefulWidget {
 
 class _RanglisteScreenState extends State<RanglisteScreen> {
   _Challenge _challenge = _Challenge.schaetzen;
-  int _portfolioSubTab = 0; // 0 = Heute, 1 = Gesamt (Alltime)
   /// null als Ergebnis heisst: nicht geladen (kein Netz, Firestore-Fehler).
   late Future<List<RanglistenEintrag>?> _future;
   String? _eigenesProfilbild;
-  // Eigener Platz im Portfolio-Gesamt-Ranking, auch außerhalb der
-  // angezeigten Top 100 (siehe RanglisteService.ladeEigenenPlatzPortfolio).
-  // Nur für den "Gesamt"-Unterreiter relevant, sonst immer null.
-  ({int platz, int gesamt})? _eigenerPlatzPortfolio;
 
-  // 14-Tage-Historie der Tages-Ranglisten (nicht für Portfolio "Gesamt").
+  // 14-Tage-Historie der Tages-Ranglisten.
   // Auf Mitternacht normalisiert, damit die Tage-Differenz-Vergleiche unten
   // nicht von der Tageszeit des jeweiligen DateTime.now()-Aufrufs abhängen.
   late DateTime _angezeigterTag = _heuteDatum;
@@ -74,40 +68,14 @@ class _RanglisteScreenState extends State<RanglisteScreen> {
   }
 
   /// null heisst: konnte nicht geladen werden (siehe [RanglisteService]).
-  Future<List<RanglistenEintrag>?> _ladeAktuelle() {
-    if (_challenge == _Challenge.portfolio && _portfolioSubTab == 1) {
-      _ladeEigenenPlatzPortfolio();
-      return RanglisteService.ladePortfolioAlltime();
-    }
-    _eigenerPlatzPortfolio = null;
-    return RanglisteService.ladeTagesRangliste(_challenge.id, tag: _angezeigterTag);
-  }
-
-  // Läuft separat/parallel zur Top-100-Liste, damit ein langsamer/fehlender
-  // eigener Platz (z.B. noch nie Portfolio gespielt) die Anzeige der Liste
-  // selbst nicht verzögert oder blockiert.
-  Future<void> _ladeEigenenPlatzPortfolio() async {
-    final platz = await RanglisteService.ladeEigenenPlatzPortfolio();
-    if (mounted && _challenge == _Challenge.portfolio && _portfolioSubTab == 1) {
-      setState(() => _eigenerPlatzPortfolio = platz);
-    }
-  }
+  Future<List<RanglistenEintrag>?> _ladeAktuelle() =>
+      RanglisteService.ladeTagesRangliste(_challenge.id, tag: _angezeigterTag);
 
   void _wechsleChallenge(_Challenge c) {
     if (_challenge == c) return;
     knopfRueckmeldung();
     setState(() {
       _challenge = c;
-      _angezeigterTag = _heuteDatum;
-      _future = _ladeAktuelle();
-    });
-  }
-
-  void _wechslePortfolioSubTab(int i) {
-    if (_portfolioSubTab == i) return;
-    knopfRueckmeldung();
-    setState(() {
-      _portfolioSubTab = i;
       _angezeigterTag = _heuteDatum;
       _future = _ladeAktuelle();
     });
@@ -136,16 +104,6 @@ class _RanglisteScreenState extends State<RanglisteScreen> {
         ? '$monat ${_angezeigterTag.day}'
         : '${_angezeigterTag.day}. $monat';
   }
-
-  bool get _istGeld => _challenge == _Challenge.portfolio;
-
-  bool get _istPortfolioHeute =>
-      _challenge == _Challenge.portfolio && _portfolioSubTab == 0;
-
-  // Datums-Navigation gilt für alle Tages-Ranglisten (auch Portfolio
-  // "Heute"), NICHT für Portfolio "Gesamt" (All-Time-Kapital, unverändert).
-  bool get _zeigeDatumsNav =>
-      _challenge != _Challenge.portfolio || _portfolioSubTab == 0;
 
   @override
   Widget build(BuildContext context) {
@@ -192,26 +150,7 @@ class _RanglisteScreenState extends State<RanglisteScreen> {
                       ],
                     ],
                   ),
-                  if (_challenge == _Challenge.portfolio) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _SubTabPill(
-                          label: t('Heute'),
-                          active: _portfolioSubTab == 0,
-                          onTap: () => _wechslePortfolioSubTab(0),
-                        ),
-                        const SizedBox(width: 8),
-                        _SubTabPill(
-                          label: t('Gesamt'),
-                          active: _portfolioSubTab == 1,
-                          onTap: () => _wechslePortfolioSubTab(1),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (_zeigeDatumsNav) ...[
+                  ...[
                     const SizedBox(height: 14),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -280,47 +219,26 @@ class _RanglisteScreenState extends State<RanglisteScreen> {
                     }
                     final liste = snap.data!;
                     if (liste.isEmpty) {
-                      // Bei Portfolio "Gesamt" (kein Tagesbezug) und bei
-                      // "Heute" bleibt die ursprüngliche "sei der Erste"-
-                      // Meldung sinnvoll — bei einem vergangenen Tag wäre
-                      // sie irreführend (man kann rückwirkend nicht mehr
-                      // "der Erste" sein), daher dort ein neutraler Hinweis.
-                      final vergangenerTag =
-                          _zeigeDatumsNav && _angezeigterTag != _heuteDatum;
+                      // Bei "Heute" bleibt die "sei der Erste"-Meldung
+                      // sinnvoll — bei einem vergangenen Tag wäre sie
+                      // irreführend (man kann rückwirkend nicht mehr "der
+                      // Erste" sein), daher dort ein neutraler Hinweis.
+                      final vergangenerTag = _angezeigterTag != _heuteDatum;
                       return ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
                         children: [_LeererZustand(vergangenerTag: vergangenerTag)],
                       );
                     }
-                    // Eigener Platz außerhalb der sichtbaren Top 100 — nur
-                    // im Portfolio-"Gesamt"-Tab relevant, und nur wenn die
-                    // eigene uid nicht bereits in der Liste selbst auftaucht.
-                    final zeigeEigenenPlatz = _challenge == _Challenge.portfolio &&
-                        _portfolioSubTab == 1 &&
-                        _eigenerPlatzPortfolio != null &&
-                        !liste.any((e) => e.istIch) &&
-                        _eigenerPlatzPortfolio!.platz > liste.length;
-
                     return ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                      itemCount: liste.length + (zeigeEigenenPlatz ? 1 : 0),
+                      itemCount: liste.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (context, i) {
-                        if (i >= liste.length) {
-                          return _EigenerPlatzZeile(
-                            platz: _eigenerPlatzPortfolio!.platz,
-                            gesamt: _eigenerPlatzPortfolio!.gesamt,
-                          );
-                        }
-                        return RangZeile(
-                          eintrag: liste[i],
-                          istGeld: _istGeld,
-                          mitVorzeichen: _istPortfolioHeute,
-                          eigenesProfilbild: _eigenesProfilbild,
-                        );
-                      },
+                      itemBuilder: (context, i) => RangZeile(
+                        eintrag: liste[i],
+                        eigenesProfilbild: _eigenesProfilbild,
+                      ),
                     );
                   },
                 ),
@@ -385,76 +303,6 @@ class _ChallengePill extends StatelessWidget {
   }
 }
 
-class _SubTabPill extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _SubTabPill(
-      {required this.label, required this.active, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: active ? const Color(0xFF1A1A1A) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-              color: active
-                  ? const Color(0xFF1A1A1A)
-                  : const Color(0xFFCCCCC5)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-              color: active ? Colors.white : const Color(0xFF888888),
-              fontSize: 12,
-              fontWeight: FontWeight.w700),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Eigener Platz außerhalb der Top 100 ─────────────────────────────────────
-
-class _EigenerPlatzZeile extends StatelessWidget {
-  final int platz;
-  final int gesamt;
-
-  const _EigenerPlatzZeile({required this.platz, required this.gesamt});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: _kEigeneZeile,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF4A9E4A), width: 2.0),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.person_pin_circle_rounded,
-              color: Color(0xFF4A9E4A), size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              t('Dein Platz: #{p} von {g}', {'p': '$platz', 'g': '$gesamt'}),
-              style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ── Ranglisten-Zeile ─────────────────────────────────────────────────────────
 
 /// Fläche der eigenen Zeile in der Rangliste.
@@ -473,15 +321,11 @@ const Color _kEigeneZeile = Color(0xFFE8F5E9);
 /// sich dafür nicht heranziehen: Er hängt an Firestore.
 class RangZeile extends StatelessWidget {
   final RanglistenEintrag eintrag;
-  final bool istGeld;
-  final bool mitVorzeichen;
   final String? eigenesProfilbild;
 
   const RangZeile({
     super.key,
     required this.eintrag,
-    required this.istGeld,
-    this.mitVorzeichen = false,
     this.eigenesProfilbild,
   });
 
@@ -523,7 +367,7 @@ class RangZeile extends StatelessWidget {
       //
       // Bei 320 px Breite und Schriftskala 1,5 lief die Zeile über: Der Wert
       // rechts ist ein gewöhnliches, nicht schrumpfbares Kind der Row und
-      // wächst mit der Schrift mit — "1.337 $" misst dann 148,8 px. Zusammen
+      // wächst mit der Schrift mit — ein langer Wert misst dann gut 140 px. Zusammen
       // mit Rangnummer und Profilbild bleibt für den Namen nichts mehr, und
       // die letzten 1,9 px landeten im gelb-schwarzen Balken.
       //
@@ -569,43 +413,14 @@ class RangZeile extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: mitVorzeichen && eintrag.zusatzWert != null
-                  // Tägliche Portfolio-Rangliste: sortiert nach eintrag.wert
-                  // (Prozent-Rendite) — die Prozentzahl ist daher prominent,
-                  // der Dollar-Betrag (zusatzWert) nur informativ darunter.
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          fmtProzent(eintrag.wert.toDouble()),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF1A1A1A),
-                          ),
-                        ),
-                        Text(
-                          fmtKapital(eintrag.zusatzWert!.toDouble(),
-                              mitVorzeichen: true),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF888888),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Text(
-                      istGeld
-                          ? fmtKapital(eintrag.wert.toDouble(),
-                              mitVorzeichen: mitVorzeichen)
-                          : '${eintrag.wert}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1A1A1A),
-                      ),
-                    ),
+              child: Text(
+                '${eintrag.wert}',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1A1A1A),
+                ),
+              ),
             ),
           ),
         ],

@@ -54,7 +54,7 @@ void main() {
       await SpielstandSpeicher.schreiben({
         'lp_s_done_a': true,
         'lp_gesamt_richtig': 7,
-        'pf_kapital': 1450.5,
+        'summePunkte_preis': 1450.5,
         'lp_letzte_akt': '2026-08-30T10:00:00.000',
         'abzeichen_freigeschaltet': ['x'],
       });
@@ -62,7 +62,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('lp_s_done_a'), true);
       expect(prefs.getInt('lp_gesamt_richtig'), 7);
-      expect(prefs.getDouble('pf_kapital'), 1450.5);
+      expect(prefs.getDouble('summePunkte_preis'), 1450.5);
       expect(prefs.getString('lp_letzte_akt'), '2026-08-30T10:00:00.000');
       expect(prefs.getStringList('abzeichen_freigeschaltet'), ['x']);
     });
@@ -71,13 +71,13 @@ void main() {
         () async {
       // Der gefährlichste Fall der ganzen Ebene: Über JSON wird aus 1450.0
       // schnell einmal die Ganzzahl 1450. Würde die per setInt geschrieben,
-      // liefe jedes spätere getDouble('pf_kapital') auf eine Typausnahme —
-      // und zwar erst irgendwann später, mitten im Portfolio.
-      SharedPreferences.setMockInitialValues({'pf_kapital': 1000.0});
-      await SpielstandSpeicher.schreiben({'pf_kapital': 1450});
+      // liefe jedes spätere getDouble('summePunkte_preis') auf eine Typausnahme —
+      // und zwar erst irgendwann später, mitten im Profil.
+      SharedPreferences.setMockInitialValues({'summePunkte_preis': 1000.0});
+      await SpielstandSpeicher.schreiben({'summePunkte_preis': 1450});
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getDouble('pf_kapital'), 1450.0);
+      expect(prefs.getDouble('summePunkte_preis'), 1450.0);
     });
 
     test('eine Ganzzahl bleibt eine Ganzzahl', () async {
@@ -113,7 +113,7 @@ void main() {
       final start = {
         'lp_s_done_a': true,
         'lp_gesamt_richtig': 42,
-        'pf_kapital': 1450.5,
+        'summePunkte_preis': 1450.5,
         'abzeichen_freigeschaltet': ['a', 'b'],
         'lp_letzte_akt': '2026-08-30T10:00:00.000',
       };

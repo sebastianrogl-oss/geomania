@@ -18,6 +18,7 @@ import 'services/locale_service.dart';
 import 'services/onboarding_service.dart';
 import 'services/sound_service.dart';
 import 'services/spielstand_sync.dart';
+import 'services/spielstand_altlasten.dart';
 import 'services/update_neustart_service.dart';
 import 'services/update_zwang_service.dart';
 import 'services/urgestein_service.dart';
@@ -79,6 +80,10 @@ void main() async {
   // Andersherum saehe die App lauter frische Installationen und niemand
   // bekaeme das Urgestein. Siehe [UpdateNeustartService].
   await UpdateNeustartService.pruefeBeimStart();
+
+  // Überreste des entfernten Portfolios (pf_*) vom Gerät räumen. Nach den
+  // beiden Prüfungen oben: Die sehen sich den Spielstand an, wie er war.
+  await SpielstandAltlasten.aufraeumen();
 
   runApp(const GeoManiaApp());
 

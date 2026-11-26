@@ -16,7 +16,7 @@ import 'spielstand.dart';
 /// `setInt` geschrieben, wirft `getDouble` darauf eine Typausnahme — und zwar
 /// nicht beim Schreiben, sondern irgendwann später beim Lesen, an einer ganz
 /// anderen Stelle der App. Ein einziger als Ganzzahl zurückgekommener
-/// Kapitalstand könnte das Portfolio dauerhaft unbenutzbar machen.
+/// Zähler (etwa eine Punktesumme) könnte eine Anzeige dauerhaft sprengen.
 ///
 /// Deshalb gilt hier: Der am Gerät bereits vorhandene Typ hat immer recht.
 /// Ist der Schlüssel neu, entscheidet der Typ des ankommenden Werts.

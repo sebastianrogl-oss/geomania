@@ -934,9 +934,10 @@ class FortschrittService {
   // "Alles zurücksetzen" betrifft NUR den Lernpfad (Stationen, Abschnitte,
   // Welten, Round-Robin-Tracker, per Werbung freigeschaltete Kontinente) —
   // Tages-Challenge-Statistiken (Rekorde, Streaks, "heute gespielt",
-  // Anzahl/Ø-Werte, Portfolio-Kapital/-Verlauf) bleiben davon bewusst
+  // Anzahl/Ø-Werte) bleiben davon bewusst
   // unberührt (siehe Einstellungen-Screen). Frühere Fassungen löschten hier
-  // zusätzlich 'ch_rekord_', 'ch_heute_', 'ch_resume_', 'daily_', 'pf_',
+  // zusätzlich 'ch_rekord_', 'ch_heute_', 'ch_resume_', 'daily_', 'pf_' (das
+  // frühere Portfolio),
   // 'streak_', 'letzterSpieltag_', 'spieltage_', 'anzahlGespielt_',
   // 'summePunkte_' und 'besteStreak_' — das war zu breit gefasst und hat
   // Tages-Challenge-Daten mitgelöscht, obwohl der dafür zuständige

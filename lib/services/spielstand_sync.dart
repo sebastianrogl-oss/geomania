@@ -27,7 +27,7 @@ import 'update_neustart_service.dart';
 ///
 ///  1. JSON hält Ganzzahl und Kommazahl auseinander. Firestore rundet eine
 ///     Kommazahl ohne Nachkommastellen beim Rückweg gern zur Ganzzahl — und
-///     eine Ganzzahl in `pf_kapital` würde jedes spätere `getDouble` mit
+///     eine Ganzzahl in einer `summePunkte_…` würde jedes spätere `getDouble` mit
 ///     einer Typausnahme sprengen (siehe SpielstandSpeicher).
 ///  2. Unsere Schlüssel dürfen Zeichen enthalten, die Firestore in Feldnamen
 ///     nicht mag.

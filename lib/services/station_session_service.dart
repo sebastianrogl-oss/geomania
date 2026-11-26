@@ -2566,7 +2566,7 @@ class FragenGenerator {
 
   /// Anzeigename einer Kontinent-ID aus alle_laender.dart.
   ///
-  /// Bewusst NICHT kontinentNameFuerId() aus portfolio_daten.dart: dessen
+  /// Bewusst eigene Namen und nicht die des früheren Portfolios: Dessen
   /// ID-Raum stammt aus dem Portfolio-Modell und kennt nur ein gemeinsames
   /// 'amerika'. Für 'nordamerika' und 'suedamerika' fiel es auf "Andere"
   /// zurück — in beiden Sprachen falsch. Die Namen hier sind bereits über

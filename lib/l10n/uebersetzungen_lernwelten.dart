@@ -1,7 +1,7 @@
 // Übersetzungen für lernpfad_data.dart (LernWelt.name, LernAbschnitt.titel/
-// untertitel) sowie die Portfolio-Rangtitel aus portfolio_daten.dart.
+// untertitel).
 // Werte werden über t(welt.name) / t(abschnitt.titel) / t(abschnitt.untertitel)
-// / t(rang.titel) an den jeweiligen Anzeigestellen nachgeschlagen.
+// an den jeweiligen Anzeigestellen nachgeschlagen.
 const Map<String, String> uebersetzungenLernwelten = {
   // ── Welt-Namen ─────────────────────────────────────────────────────────────
   'Europa': 'Europe',
@@ -46,12 +46,4 @@ const Map<String, String> uebersetzungenLernwelten = {
   'Alle 195 Länder der Erde': 'All 195 countries on Earth',
   'Weltmeister der Geographie': 'World champion of geography',
 
-  // ── Portfolio-Rangtitel ────────────────────────────────────────────────────
-  'Sparbuch-Anfänger': 'Savings Beginner',
-  'Junior-Analyst': 'Junior Analyst',
-  'Portfoliomanager': 'Portfolio Manager',
-  'Fondsmanager': 'Fund Manager',
-  'Investmentbanker': 'Investment Banker',
-  'Hedgefonds-Stratege': 'Hedge Fund Strategist',
-  'Wall-Street-Legende': 'Wall Street Legend',
 };

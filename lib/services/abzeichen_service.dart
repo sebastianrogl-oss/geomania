@@ -7,15 +7,25 @@ import 'challenge_rekord_service.dart';
 import 'daily_challenge.dart';
 import 'fortschritt_service.dart';
 
-const _challengeIdsFuerAbzeichen = ['preis', 'higher_lower', 'ranking_game', 'portfolio'];
+const _challengeIdsFuerAbzeichen = ['preis', 'higher_lower', 'ranking_game', 'size_it_up'];
 
 class AbzeichenService {
   static const _kFreigeschaltet = 'abzeichen_freigeschaltet';
   static const _kSwipeHinweisGezeigt = 'abzeichen_swipe_hinweis_gezeigt';
 
+  /// Die freigeschalteten Abzeichen — nur solche, die es noch gibt.
+  ///
+  /// Gespeichert stehen auch IDs von Münzen, die entfernt wurden (die drei
+  /// Portfolio-Münzen, seit Size It Up das Portfolio ersetzt). Ungefiltert
+  /// zählte die Profil-Kachel sie mit, obwohl die Münzmappe sie nirgends
+  /// zeigt. Über den Spielstand-Sync kämen sie ohnehin immer wieder zurück,
+  /// deshalb wird hier beim Lesen gefiltert statt einmal aufgeräumt.
   static Future<Set<String>> getFreigeschaltete() async {
     final prefs = await SharedPreferences.getInstance();
-    return (prefs.getStringList(_kFreigeschaltet) ?? []).toSet();
+    final bekannt = {for (final a in alleAbzeichen) a.id};
+    return (prefs.getStringList(_kFreigeschaltet) ?? [])
+        .where(bekannt.contains)
+        .toSet();
   }
 
   static Future<void> _speichern(Set<String> ids) async {

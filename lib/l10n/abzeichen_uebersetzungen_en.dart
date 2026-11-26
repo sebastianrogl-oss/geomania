@@ -30,9 +30,9 @@ const Map<String, String> abzeichenNamenEn = {
   'punkte_ranking_game_bronze': 'Ranking Talent',
   'punkte_ranking_game_silber': 'Ranking Pro',
   'punkte_ranking_game_gold': 'Ranking Master',
-  'punkte_portfolio_bronze': 'Investment Talent',
-  'punkte_portfolio_silber': 'Investment Pro',
-  'punkte_portfolio_gold': 'Investment Master',
+  'punkte_size_it_up_bronze': 'Size Talent',
+  'punkte_size_it_up_silber': 'Size Pro',
+  'punkte_size_it_up_gold': 'Size Master',
   // "Day One" statt der angedachten "Old Guard": kuerzer — der Muenzname
   // steht in einer schmalen Album-Zelle — und es sagt woertlich, was die
   // Ehrung meint. "Old Guard" klingt eher nach Dienstalter als nach
@@ -77,11 +77,11 @@ const Map<String, String> abzeichenBeschreibungenEn = {
       'You reached at least 600 points in a round of Ranking Game',
   'punkte_ranking_game_gold':
       'You reached at least 780 points in a round of Ranking Game',
-  'punkte_portfolio_bronze':
-      'You reached at least \$50 profit in the Portfolio in one day',
-  'punkte_portfolio_silber':
-      'You reached at least \$150 profit in the Portfolio in one day',
-  'punkte_portfolio_gold':
-      'You reached at least \$300 profit in the Portfolio in one day',
+  'punkte_size_it_up_bronze':
+      'You reached at least 250 points in a round of "Size It Up"',
+  'punkte_size_it_up_silber':
+      'You reached at least 350 points in a round of "Size It Up"',
+  'punkte_size_it_up_gold':
+      'You reached at least 450 points in a round of "Size It Up"',
   'urgestein': 'You were there from the very beginning',
 };

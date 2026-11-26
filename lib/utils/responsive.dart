@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart';
 /// Wird SCHRITTWEISE auf einzelne Screens angewendet (siehe jeweilige
 /// Kommentare an den Anwendungsstellen), nicht auf einmal auf die ganze App —
 /// die meisten bestehenden Screens sind bewusst für eine feste Handy-Breite
-/// kalibriert (siehe z.B. portfolio_investieren_screen.dart, wo eine frühere
-/// breitere Spaltenzahl absichtlich auf 2 Spalten zurückgebaut wurde, weil der
+/// kalibriert (so wurde z.B. im früheren Portfolio-Screen eine
+/// breitere Spaltenzahl absichtlich auf 2 Spalten zurückgebaut, weil der
 /// Karteninhalt sonst überläuft) und dürfen nicht ungeprüft umgestellt
 /// werden, nur weil dieses Utility existiert.
 class Responsive {

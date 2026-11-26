@@ -13,7 +13,6 @@ import '../services/challenge_ergebnis_service.dart';
 import '../services/challenge_rekord_service.dart';
 import '../services/daily_challenge.dart';
 import '../services/daily_resume_service.dart';
-import '../services/portfolio_service.dart';
 import '../services/haptik_service.dart';
 import '../services/knopf_rueckmeldung.dart';
 import '../services/streak_ziel_service.dart';
@@ -1054,8 +1053,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   //  * die Erledigt-Marken im Panel (DailyChallenge),
   //  * die heute erzielten Punkte (ChallengeRekordService),
   //  * das gespeicherte Detail-Ergebnis für "Ergebnis ansehen",
-  //  * ein liegengebliebener Zwischenstand,
-  //  * beim Portfolio zusätzlich Kapital und Verlaufspunkt des Tages.
+  //  * ein liegengebliebener Zwischenstand.
   //
   // STEHEN BLEIBEN Rekorde, Serien, Spieltage, Spielzähler, Punktesummen,
   // Abzeichen und bereits hochgeladene Ranglisten-Einträge. Sie gehören zur
@@ -1066,7 +1064,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Dieselben IDs, unter denen die vier Screens speichern — nicht die der
     // Rangliste ('schaetzen', 'higherlower', 'ranking'), die eine eigene
     // Benennung hat.
-    const ids = ['preis', 'higher_lower', 'ranking_game', 'portfolio'];
+    const ids = ['preis', 'higher_lower', 'ranking_game', kSizeItUpId];
 
     await DailyChallenge.debugHeuteLeeren();
     for (final id in ids) {
@@ -1074,7 +1072,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await ChallengeErgebnisService.debugLoeschen(id);
       await DailyResumeService.debugLoeschen(id);
     }
-    await PortfolioService.debugHeuteZuruecksetzen();
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1347,22 +1344,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: t('Testmodus: bestimmtes Land/Modus öffnen'),
                   titleColor: const Color(0xFFB8570A),
                   onTap: _testmodusOeffnen,
-                ),
-                // Size It Up ist noch nicht in die Tages-Challenges
-                // eingebettet (Phase 3) und von nirgends sonst erreichbar.
-                // Dasselbe Vorgehen wie beim Länder-Ranking, als es noch
-                // nicht im Lernpfad stand: erst über den Debug-Bereich
-                // spielbar machen, dann einbauen. Der Eintrag fliegt raus,
-                // sobald das Spiel seinen richtigen Platz hat.
-                _Zeile(
-                  icon: Icons.straighten_rounded,
-                  title: t('Size It Up ausprobieren (Debug)'),
-                  titleColor: const Color(0xFFB8570A),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SizeItUpScreen(),
-                    ),
-                  ),
                 ),
                 _Zeile(
                   icon: Icons.local_fire_department_rounded,

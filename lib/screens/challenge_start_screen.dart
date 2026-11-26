@@ -10,6 +10,13 @@ import '../services/knopf_rueckmeldung.dart';
 /// statt einer aus der Testphase bereits hochgezählten Nummer.
 final kChallengesStartDatum = DateTime(2026, 7, 17);
 
+/// Ausgabe #1 von Size It Up — eigenes Datum, weil das Spiel später dazukam.
+/// Mit dem gemeinsamen Datum oben begänne es bei über hundert.
+///
+/// ⚠ VOR DEM RELEASE AUF DEN RELEASE-TAG SETZEN. Bis dahin steht hier der
+/// Tag, an dem Size It Up in den Testbuilds zur Tages-Challenge wurde.
+final kSizeItUpStartDatum = DateTime(2026, 11, 25);
+
 const _kMonatsnamenDe = [
   'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',

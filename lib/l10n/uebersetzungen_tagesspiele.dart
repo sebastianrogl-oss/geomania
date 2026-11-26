@@ -2,7 +2,7 @@
 // Tägliche-Challenges-Panel in home_screen.dart und der gemeinsame
 // Start-/Ergebnis-Screen challenge_start_screen.dart.
 const Map<String, String> uebersetzungenTagesspiele = {
-  '⚡ TÄGLICHE CHALLENGES': '⚡ DAILY CHALLENGES',
+  'TÄGLICHE CHALLENGES': 'DAILY CHALLENGES',
   'Heute • Reset in {h}h {m}m': 'Today • Resets in {h}h {m}m',
   '{n} von 4 Challenges erledigt': '{n} of 4 challenges completed',
 

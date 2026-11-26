@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../data/lernpfad_data.dart';
 import '../l10n/uebersetzungen.dart';
+import '../widgets/tages_sonne.dart';
 import '../widgets/filmklappe_icon.dart';
 import '../services/abzeichen_zuweisung_service.dart';
 import '../services/ad_service.dart';
@@ -2177,14 +2178,26 @@ class _ChallengePanelState extends State<_ChallengePanel> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      t('⚡ TÄGLICHE CHALLENGES'),
-                      style: const TextStyle(
-                        color: Color(0xFF4A9E4A),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.5,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Wächst mit der Systemschrift mit, wie der Text
+                        // daneben — sonst stünde bei Skala 1,5 eine
+                        // Miniatur vor einer großen Überschrift.
+                        TagesSonne(
+                          groesse: MediaQuery.textScalerOf(context).scale(15),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          t('TÄGLICHE CHALLENGES'),
+                          style: const TextStyle(
+                            color: Color(0xFF4A9E4A),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 3),
                     Text(

@@ -62,6 +62,14 @@ const _cHintergrund = Color(0xFFF5F4F0);
 const _cEmpfohlenFlaeche = Color(0xFFE8F5E9);
 const _cEmpfohlenRand = _cGruen;
 
+/// Die WAHL: das "Erfolg dunkel" der Palette als volle Fläche, Schrift weiss
+/// (Kontrast rund 5:1). Zwei Stufen dunkler als die Empfehlung — so sticht
+/// die gewählte Karte heraus, egal ob es die 14 ist oder eine andere, und
+/// die helle 14 daneben bleibt als Empfehlung lesbar.
+const _cGewaehltFlaeche = Color(0xFF2E7D32);
+const _cGewaehltRand = _cDunkel;
+const _cGewaehltSchrift = Colors.white;
+
 /// Die Datei coin_winken.png ist 677x369 gross; die Figur darin sitzt bei
 /// (220,70) und misst 238x273. Der Screen zeigt nur die Figur, nicht den
 /// durchsichtigen Rand — dieselbe Rechnung wie im Willkommens-Screen.
@@ -256,14 +264,15 @@ class _Zielraster extends StatelessWidget {
 /// RUHE: weisse Fläche, dunkler Rand, harter Schatten — die Kartenoptik der
 /// App.
 ///
-/// EMPFOHLEN (nur die 14): grüne Fläche und grüner Rand nach dem Muster der
-/// Rangliste. Dezent genug, dass die anderen drei nicht wie Fehlgriffe
+/// EMPFOHLEN (nur die 14): hellgrüne Fläche und grüner Rand nach dem Muster
+/// der Rangliste. Dezent genug, dass die anderen drei nicht wie Fehlgriffe
 /// wirken.
 ///
-/// GEWÄHLT: Der Rand wird kräftiger und die Karte sinkt auf ihren Schatten —
-/// dieselbe Geste wie beim Stationsbutton. Wichtig, weil sich Empfehlung und
-/// Wahl sonst nicht unterscheiden liessen: Die Empfehlung ist eine Aussage
-/// über die Karte, die Wahl eine über den Spieler.
+/// GEWÄHLT: kräftig dunkelgrüne Fläche mit weisser Schrift, und die Karte
+/// sinkt auf ihren Schatten — dieselbe Geste wie beim Stationsbutton. Die
+/// Wahl schlägt die Empfehlung: Eine gewählte 14 ist dunkel, nicht hell. Die
+/// Empfehlung ist eine Aussage über die Karte, die Wahl eine über den
+/// Spieler — darum zwei klar getrennte Grüntöne.
 class _ZielKarte extends StatelessWidget {
   final int tage;
   final bool gewaehlt;
@@ -280,9 +289,11 @@ class _ZielKarte extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rand = gewaehlt
-        ? _cGruen
+        ? _cGewaehltRand
         : (_empfohlen ? _cEmpfohlenRand : _cDunkel);
-    final flaeche = (gewaehlt || _empfohlen) ? _cEmpfohlenFlaeche : Colors.white;
+    final flaeche = gewaehlt
+        ? _cGewaehltFlaeche
+        : (_empfohlen ? _cEmpfohlenFlaeche : Colors.white);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -309,11 +320,9 @@ class _ZielKarte extends StatelessWidget {
                   ),
                 ],
         ),
-        // Der Haken macht die WAHL sichtbar. Ohne ihn sähen die empfohlene
-        // und die gewählte Karte fast gleich aus — beide grün hinterlegt, der
-        // Unterschied wäre allein der fehlende Schatten. Am Gerät nachgesehen:
-        // Das reicht nicht. Dasselbe Zeichen benutzt die Sprachwahl in den
-        // Einstellungen.
+        // Der Haken bestätigt die WAHL zusätzlich zur dunklen Fläche — nicht
+        // jeder liest Farbe. Dasselbe Zeichen benutzt die Sprachwahl in den
+        // Einstellungen; hier weiss, weil er auf dem dunklen Grün sitzt.
         child: Stack(
           children: [
             Positioned(
@@ -325,11 +334,15 @@ class _ZielKarte extends StatelessWidget {
                 child: const Icon(
                   Icons.check_circle_rounded,
                   size: 18,
-                  color: _cGruen,
+                  color: _cGewaehltSchrift,
                 ),
               ),
             ),
-            _KartenInhalt(tage: tage, empfohlen: _empfohlen),
+            _KartenInhalt(
+              tage: tage,
+              empfohlen: _empfohlen,
+              gewaehlt: gewaehlt,
+            ),
           ],
         ),
       ),
@@ -341,11 +354,20 @@ class _ZielKarte extends StatelessWidget {
 class _KartenInhalt extends StatelessWidget {
   final int tage;
   final bool empfohlen;
+  final bool gewaehlt;
 
-  const _KartenInhalt({required this.tage, required this.empfohlen});
+  const _KartenInhalt({
+    required this.tage,
+    required this.empfohlen,
+    required this.gewaehlt,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final haupt = gewaehlt ? _cGewaehltSchrift : _cDunkel;
+    final neben = gewaehlt
+        ? _cGewaehltSchrift.withValues(alpha: 0.8)
+        : _cGrau;
     return Center(
       // EIN FittedBox um den ganzen Inhalt, nicht je Zeile einer: So
       // schrumpft die Karte bei grosser Systemschrift als Ganzes und behält
@@ -367,10 +389,10 @@ class _KartenInhalt extends StatelessWidget {
                   Text(
                     '$tage',
                     maxLines: 1,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
-                      color: _cDunkel,
+                      color: haupt,
                       height: 1.0,
                     ),
                   ),
@@ -378,10 +400,10 @@ class _KartenInhalt extends StatelessWidget {
                   Text(
                     t('Tage'),
                     maxLines: 1,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: _cGrau,
+                      color: neben,
                     ),
                   ),
                 ],
@@ -390,10 +412,10 @@ class _KartenInhalt extends StatelessWidget {
               Text(
                 t(_nameFuer(tage)),
                 maxLines: 1,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: _cDunkel,
+                  color: haupt,
                 ),
               ),
               // Der Platz für das Empfohlen-Schild wird auf ALLEN Karten
@@ -405,7 +427,7 @@ class _KartenInhalt extends StatelessWidget {
                 maintainSize: true,
                 maintainAnimation: true,
                 maintainState: true,
-                child: _EmpfohlenSchild(),
+                child: _EmpfohlenSchild(invertiert: gewaehlt),
               ),
             ],
           ),
@@ -414,13 +436,19 @@ class _KartenInhalt extends StatelessWidget {
   }
 }
 
+/// Auf der gewählten (dunkelgrünen) 14 kehrt sich das Schild um — weiss mit
+/// grüner Schrift —, sonst verschwände das grüne Schild im grünen Grund.
 class _EmpfohlenSchild extends StatelessWidget {
+  final bool invertiert;
+
+  const _EmpfohlenSchild({required this.invertiert});
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: _cGruen,
+        color: invertiert ? Colors.white : _cGruen,
         borderRadius: BorderRadius.circular(20),
       ),
       child: FittedBox(
@@ -428,10 +456,10 @@ class _EmpfohlenSchild extends StatelessWidget {
         child: Text(
           t('Empfohlen'),
           maxLines: 1,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w800,
-            color: Colors.white,
+            color: invertiert ? _cGewaehltFlaeche : Colors.white,
           ),
         ),
       ),

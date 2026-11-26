@@ -121,6 +121,19 @@ void main() {
       expect(raus['spieltage_preis'], ['2026-08-29', '2026-08-30']);
       expect(raus['daily_2026_08_30'], ['preis', 'ranking_game']);
     });
+
+    test('die Spieltage der Serie (Kalender) werden vereinigt', () {
+      // Nicht Teil der Serien-Einheit: Dort gewänne eine Seite komplett, und
+      // die Tage, die nur das andere Gerät kennt, gingen verloren.
+      final raus = spielstandZusammenfuehren(
+        {'lp_spieltage': ['2026-08-28', '2026-08-30'], 'lp_streak': 1,
+         'lp_letzte_akt': '2026-08-30T10:00:00.000'},
+        {'lp_spieltage': ['2026-08-29'], 'lp_streak': 2,
+         'lp_letzte_akt': '2026-08-29T10:00:00.000'},
+      );
+      expect(raus['lp_spieltage'], ['2026-08-28', '2026-08-29', '2026-08-30']);
+      expect(raus['lp_streak'], 1, reason: 'Serie folgt weiter dem jüngeren Tag');
+    });
   });
 
   group('SERIE: der jüngere Tag zählt, nicht die grössere Zahl', () {

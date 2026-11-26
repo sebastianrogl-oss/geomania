@@ -39,14 +39,33 @@ const Map<String, String> uebersetzungenLernpfad = {
   '{tage} Tage': '{tage} days',
   'Kein neues Ziel': 'No new goal',
 
-  // Der Ziel-Bereich in der Serien-Erklärung (widgets/kennzahl_erklaerung.dart)
+  // Die Serien-Ansicht mit Kalender (widgets/kennzahl_erklaerung.dart)
   'Dein Ziel': 'Your goal',
-  'Geschafft — {tage} Tage am Stück.': 'Done — {tage} days in a row.',
-  'Noch {n} Tage bis zu deinem Ziel von {tage} Tagen.':
-      '{n} more days to your goal of {tage} days.',
-  'Du kannst dir vornehmen, wie viele Tage am Stück du spielen willst.':
-      'You can set yourself a target for how many days in a row you play.',
+  '{a} / {b} Tage': '{a} / {b} days',
   'Ziel setzen': 'Set a goal',
+  // Wochentage im Kalender, Montag zuerst.
+  'Mo': 'Mo',
+  'Di': 'Tu',
+  'Mi': 'We',
+  'Do': 'Th',
+  'Fr': 'Fr',
+  'Sa': 'Sa',
+  'So': 'Su',
+  // Kopfzeile des Kalenders und die beiden Blätter-Pfeile.
+  'Januar': 'January',
+  'Februar': 'February',
+  'März': 'March',
+  'April': 'April',
+  'Mai': 'May',
+  'Juni': 'June',
+  'Juli': 'July',
+  'August': 'August',
+  'September': 'September',
+  'Oktober': 'October',
+  'November': 'November',
+  'Dezember': 'December',
+  'Vorheriger Monat': 'Previous month',
+  'Nächster Monat': 'Next month',
 
   // ── Neue Modi, vorerst nur ueber den Debug-Bereich erreichbar ───────────
   // Modusnamen (data/lernpfad_data.dart)

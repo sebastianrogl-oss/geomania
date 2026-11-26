@@ -90,6 +90,11 @@ const List<String> kVereinigungPraefixe = [
   'gelernt_laender',
   'spieltage_',
   'daily_',
+  // Die Spieltage der Serie (Kalender). Bewusst NICHT in kEinheitStreak:
+  // Dort gewinnt eine Seite komplett, und die Tage, die nur das andere Gerät
+  // kennt, gingen verloren. Ein Spieltag ist eine Tatsache — die Vereinigung
+  // beider Listen ist immer richtig. Gekürzt wird beim nächsten Schreiben.
+  'lp_spieltage',
 ];
 
 /// Schlüssel, die als Einheit mit ihrem Zeitstempel übernommen werden —

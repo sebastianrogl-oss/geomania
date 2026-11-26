@@ -156,6 +156,7 @@ class FortschrittService {
   // Global
   static const _kStreak       = 'lp_streak';
   static const _kLetzteAkt    = 'lp_letzte_akt';
+  static const _kSpieltage    = 'lp_spieltage';
   static const _kGesamtRichtig = 'lp_gesamt_richtig';
   static const _kAbzeichen    = 'lp_abzeichen';
 
@@ -646,6 +647,21 @@ class FortschrittService {
     final alterStreak = prefs.getInt(_kStreak) ?? 0;
     int streak = alterStreak;
 
+    // Spieltage festhalten, BEVOR die Serie überschrieben wird: Reisst sie
+    // gleich, ist die alte Serie nur jetzt noch aus Zahl und Datum
+    // herzuleiten — danach steht dort 1.
+    await prefs.setStringList(
+      _kSpieltage,
+      spieltageKuerzen({
+        ...spieltageAus(
+          gespeichert: prefs.getStringList(_kSpieltage),
+          streak: alterStreak,
+          letzteAktivitaet: letzteStr,
+        ),
+        spieltagSchluessel(heute),
+      }),
+    );
+
     if (letzteStr != null) {
       final letzte = DateTime.parse(letzteStr);
       final diff =
@@ -694,6 +710,73 @@ class FortschrittService {
     return tage <= 1 ? streak : 0;
   }
 
+  // ── Spieltage (für den Kalender in der Serien-Ansicht) ──────────────────
+  //
+  // Bis Build 31 hielt die App nur die Serienzahl und den letzten Spieltag.
+  // Seitdem steht zusätzlich jeder Spieltag in [_kSpieltage], als
+  // "yyyy-MM-dd", die jüngsten [kSpieltageBehalten].
+  //
+  // ALTE SPIELSTÄNDE: Die LAUFENDE Serie ist trotzdem exakt bekannt. Steht
+  // dort N mit letztem Spieltag T, waren T und die N−1 Tage davor alle
+  // gespielt — sonst wäre die Zahl auf 1 zurückgesprungen. Diese Tage kommen
+  // beim Lesen immer dazu (und werden beim nächsten Spiel mitgespeichert).
+  // Was VOR dieser Serie war, weiss die App nicht; der Kalender lässt es
+  // grau, statt zu raten.
+  //
+  // Die 14-Tage-Listen der Tages-Challenges ('spieltage_<id>') fliessen
+  // bewusst NICHT ein: Sie kennen nur Challenge-Tage, keine Stations-Tage,
+  // und würden einzelne Tage aus früheren Serien färben, andere nicht.
+
+  /// So viele der jüngsten Spieltage bleiben gespeichert. Der Kalender zeigt
+  /// fünf Wochen (35 Tage); der Rest ist Reserve.
+  static const int kSpieltageBehalten = 62;
+
+  /// Der Schlüssel eines Tages in [_kSpieltage]: "yyyy-MM-dd", Ortszeit.
+  static String spieltagSchluessel(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  /// Gespeicherte Spieltage plus die aus [streak] und [letzteAktivitaet]
+  /// sicher herleitbaren. Rein, damit die Herleitung ohne Prefs prüfbar ist.
+  static Set<String> spieltageAus({
+    required List<String>? gespeichert,
+    required int streak,
+    required String? letzteAktivitaet,
+  }) {
+    final tage = <String>{...?gespeichert};
+    final letzte =
+        letzteAktivitaet == null ? null : DateTime.tryParse(letzteAktivitaet);
+    if (letzte != null && streak > 0) {
+      // Über den Kalendertag gerechnet, nicht über Duration: An der
+      // Zeitumstellung hat ein Tag 23 oder 25 Stunden.
+      for (var i = 0; i < streak && i < kSpieltageBehalten; i++) {
+        tage.add(spieltagSchluessel(
+            DateTime(letzte.year, letzte.month, letzte.day - i)));
+      }
+    }
+    return tage;
+  }
+
+  /// Die jüngsten [kSpieltageBehalten], aufsteigend sortiert. Das Format
+  /// sortiert als Text richtig.
+  static List<String> spieltageKuerzen(Set<String> tage) {
+    final sortiert = tage.toList()..sort();
+    return sortiert.length <= kSpieltageBehalten
+        ? sortiert
+        : sortiert.sublist(sortiert.length - kSpieltageBehalten);
+  }
+
+  /// Alle bekannten Spieltage — gespeicherte und hergeleitete.
+  static Future<Set<String>> spieltage() async {
+    final prefs = await SharedPreferences.getInstance();
+    return spieltageAus(
+      gespeichert: prefs.getStringList(_kSpieltage),
+      streak: prefs.getInt(_kStreak) ?? 0,
+      letzteAktivitaet: prefs.getString(_kLetzteAkt),
+    );
+  }
+
   // ── DEBUG-Hilfen für den Streak (nur vom Debug-Bereich der Einstellungen
   // aufgerufen, siehe settings_screen.dart) ─────────────────────────────────
 
@@ -730,6 +813,7 @@ class FortschrittService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kStreak, 0);
     await prefs.remove(_kLetzteAkt);
+    await prefs.remove(_kSpieltage);
   }
 
   // ── Abzeichen ─────────────────────────────────────────────────────────────

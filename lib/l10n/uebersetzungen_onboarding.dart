@@ -293,15 +293,6 @@ const Map<String, String> uebersetzungenOnboarding = {
   'Im ganzen Lernpfad sind {n} Sterne zu holen.':
       'There are {n} stars to collect across the whole learning path.',
   'Deine Serie': 'Your streak',
-  'Die Flamme zählt die Tage, an denen du hintereinander gespielt hast. Eine einzige abgeschlossene Station am Tag genügt, um sie am Leben zu halten.':
-      'The flame counts the days you have played in a row. A single completed '
-          'station a day is enough to keep it alive.',
-  'Setzt du einen Tag aus, fängt die Serie wieder bei 1 an. Verloren ist dabei nichts: Sterne, Abzeichen und dein Fortschritt im Lernpfad bleiben unberührt.':
-      'Skip a day and the streak starts again at 1. Nothing is lost: your '
-          'stars, badges and progress through the learning path are '
-          'untouched.',
-  'Für lange Serien gibt es ausserdem Abzeichen.':
-      'Long streaks also earn you badges.',
 
   // ── Willkommens-Screen ─────────────────────────────────────────────────────
   //

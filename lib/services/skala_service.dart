@@ -405,10 +405,23 @@ class SkalaService {
         min: 0, max: 9000, schritt: 10,
         format: (v) => '${_fmtInt(v.round())} m');
 
-  // ── Staatsschulden (% des BIP) ─────────────────────────────────────────────────
-  static SkalaErgebnis staatsschulden(double _) => SkalaErgebnis(
-        min: 0, max: 300, schritt: 1,
-        format: (v) => '${v.round()} % ${LocaleService.istEnglisch ? 'GDP' : 'BIP'}');
+  // ── Jahresniederschlag (mm/Jahr) ──────────────────────────────────────────────
+  //
+  // Fest und linear, 0 bis 3500: Kolumbien (3240) als nassestes Land liegt
+  // knapp unter dem Ende, Ägypten (18) ganz links. Logarithmisch wäre falsch
+  // — Messwerte siehe kLogKategorien: im Mittel liegen nur 0,82 Länder je
+  // Runde im unteren Zehntel, und 0 mm ist ein echter, sinnvoller Endpunkt
+  // (eine Log-Achse würde die Wüstenstaaten zwischen 18 und 100 mm über ein
+  // Viertel des Reglers aufblähen). Schritt 10 mm wie beim höchsten Punkt.
+  static SkalaErgebnis jahresniederschlag(double _) => SkalaErgebnis(
+        min: 0, max: 3500, schritt: 10,
+        format: _fmtNiederschlag);
+
+  // Ganzzahlig mit Tausendertrennung ("1.537 mm/Jahr"). Ägypten (18,1) ist der
+  // einzige nicht ganzzahlige Wert und wird zu "18" — kein anderes Land liegt
+  // in der Nähe, Higher/Lower bleibt damit entscheidbar.
+  static String _fmtNiederschlag(double v) =>
+      '${_fmtInt(v.round())} ${LocaleService.istEnglisch ? 'mm/year' : 'mm/Jahr'}';
 
   // ── Rundenskala (EINMAL pro Tages-Runde, nicht pro Frage) ────────────────
   //
@@ -446,8 +459,8 @@ class SkalaService {
   // zählen wie viele Werte unter min + 0,1*(max-min) liegen, mitteln.
   //
   //   Kategorie       linear   log     Kategorie       linear   log
-  //   gdpTotal          2,70  0,38     debt              0,16  0,00
-  //   military          2,50  0,23     press_freedom     0,06  0,00
+  //   gdpTotal          2,70  0,38     press_freedom     0,06  0,00
+  //   military          2,50  0,23
   //   tourism           2,48  0,15     corruption        0,00  0,00
   //   olympics          2,48  0,14     happiness         0,00  0,00
   //   area              2,44  0,54     birth_rate        0,00  0,00
@@ -456,10 +469,10 @@ class SkalaService {
   //   gdpPerCapita      1,87  0,00     alcohol           0,70  0,00
   //   internet          1,81  0,00     highest_point     0,66  0,06
   //   minimumWage       1,26  0,00
-  //   density           2,31  0,21
+  //   density           2,31  0,21     precipitation     0,82  —
   //
   // Die neun Kategorien rechts bleiben bewusst linear. Bei Prozent- und
-  // Indexgrössen (Waldanteil, Korruption, Schulden, Glück) ist die 0 ein
+  // Indexgrössen (Waldanteil, Korruption, Glück) ist die 0 ein
   // echter, erreichbarer Wert und der Abstand zwischen 1 % und 2 % ist nicht
   // doppelt so bedeutsam wie der zwischen 50 % und 100 % — die
   // Verhältnis-Bewertung wäre dort schlicht falsch.
@@ -469,8 +482,14 @@ class SkalaService {
   // 2,2 bis 19 525 — zieht Monaco oder Singapur die Runde auf, verschwindet
   // der Unterschied zwischen vier normalen Ländern im Nichts.
   //
+  // precipitation (Jahresniederschlag) ist nicht simuliert, sondern über
+  // die Verteilung abgeschätzt: 30 von 184 Ländern liegen unter 350 mm, also
+  // im unteren Zehntel der festen Skala 0–3500 — bei 5 Ländern je Runde im
+  // Mittel 0,82. Damit klar unter dem Kriterium, linear wie Waldanteil.
+  //
   // inflation stand hier ebenfalls (1,02 / 0,00); die Kategorie gibt es nicht
-  // mehr.
+  // mehr. debt (Staatsschulden) stand rechts mit 0,16 / 0,00 — ebenfalls
+  // entfernt.
   //
   // ACHTUNG bei Erweiterungen: Eine logarithmische Skala verlangt einen
   // Wert > 0. Alle Fragen filtern zwar bereits auf getValue > 0, aber die
@@ -518,7 +537,7 @@ class SkalaService {
         'alcohol' => alkoholkonsum(1e12).format,
         'olympics' => olympiaMedaillen(1e12).format,
         'highest_point' => hoechsterPunkt(1e12).format,
-        'debt' => staatsschulden(1e12).format,
+        'precipitation' => jahresniederschlag(1e12).format,
         _ => (v) => v.round().toString(),
       };
 
@@ -633,7 +652,7 @@ class SkalaService {
         'alcohol' => alkoholkonsum(realVal),
         'olympics' => olympiaMedaillen(realVal, seed),
         'highest_point' => hoechsterPunkt(realVal),
-        'debt' => staatsschulden(realVal),
+        'precipitation' => jahresniederschlag(realVal),
         _ => throw ArgumentError('Unbekannte RankingCategory-ID: $id'),
       };
 

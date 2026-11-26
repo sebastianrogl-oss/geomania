@@ -25,7 +25,7 @@ const Map<String, String> spielkategorienEn = {
   'Olympia-Medaillen': 'Olympic medals',
   'Höchster Punkt': 'Highest point',
   'Bevölkerungsdichte': 'Population density',
-  'Staatsschulden': 'National debt',
+  'Jahresniederschlag': 'Annual precipitation',
 
   // Einheiten, die bis zuletzt ohne englische Fassung waren. "% BIP" braucht
   // das Länder-Ranking, die übrigen vier erscheinen in Higher/Lower und im
@@ -40,6 +40,7 @@ const Map<String, String> spielkategorienEn = {
   'Jahre': 'years',
   'USD/Monat': 'USD/month',
   'Einw./km²': 'people/km²',
+  'mm/Jahr': 'mm/year',
 
   // Gleich geschrieben in beiden Sprachen. Die Einträge stehen trotzdem hier:
   // Ein Schlüssel, der fehlt, weil die Übersetzung zufällig dasselbe Wort

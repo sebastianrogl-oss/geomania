@@ -416,10 +416,19 @@ final List<RankingCategory> rankingCategories = [
     unit: 'm', higherIsBetter: true,
     getValue: (c) => hoechsterPunkt[c.iso2],
   ),
+  // ── Jahresniederschlag ───────────────────────────────────────────────────
+  //
+  // Langjähriges Flächenmittel (FAO/Weltbank), 184 Länder mit Wert — Quelle
+  // und die bewusst leer gelassenen Länder stehen bei [jahresniederschlag]
+  // in laender_daten.dart. Länder ohne Wert werden in dieser Kategorie nicht
+  // gezogen (getValue liefert null, alle Modi filtern darauf).
+  //
+  // Spanne 18 (Ägypten) bis 3240 (Kolumbien), lineare Skala 0–3500 — siehe
+  // SkalaService.jahresniederschlag und die Messwerte bei kLogKategorien.
   RankingCategory(
-    id: 'debt', labelDe: 'Staatsschulden', emoji: '💳',
-    unit: '% BIP', higherIsBetter: true,
-    getValue: (c) => staatsschulden[c.iso2],
+    id: 'precipitation', labelDe: 'Jahresniederschlag', emoji: '🌧️',
+    unit: 'mm/Jahr', higherIsBetter: true,
+    getValue: (c) => jahresniederschlag[c.iso2],
   ),
 ];
 

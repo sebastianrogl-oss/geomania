@@ -2863,15 +2863,16 @@ class FragenGenerator {
   ///   Olympia-Medaillen (nur 113 mit Wert, die Mehrheit bei 0): ein
   ///   Rangplatz bezöge sich auf ein Restfeld.
   /// - Inflationsrate: gab es als Kategorie, ist entfernt (siehe
-  ///   laender_daten.dart).
+  ///   laender_daten.dart). Staatsschulden ebenso (stand hier mit Block 3,
+  ///   13 %, 176 Länder).
   static const _kRankingKategorien = [
     'population', // Block 1, 0 % Gleichstand, 197 Länder
     'density', // Block 1, 0 %, 197 (berechnet, praktisch keine Gleichstände)
     'area', // Block 1, 0 %, 197
     'gdpTotal', // Block 1, 0 %, 192
     'highest_point', // Block 2, 5 %, 195
+    'precipitation', // Block 2, 9 %, 184 (13 Länder bewusst ohne Wert)
     'coastline', // Block 2, 11 %, 152 (Binnenstaaten haben keinen Wert)
-    'debt', // Block 3, 13 %, 176
     'happiness', // Block 5, 48 %, 190
     'lifeExpectancy', // Block 5, 57 %, 196
     'forest', // Block 6, 78 %, 166

@@ -526,6 +526,62 @@ const Map<String, double> hoechsterPunkt = {
   'TV':   5, 'NR':  71,
 };
 
+// ── Jahresniederschlag (mm/Jahr, langjähriges Flächenmittel) ──────────────────
+//
+// QUELLE: Weltbank, Reihe AG.LND.PRCP.MM "Average precipitation in depth
+// (mm per year)", Herkunft FAO (AQUASTAT). Das ist ein LANGJÄHRIGES Mittel
+// über die Landesfläche, kein Messwert eines einzelnen Jahres — die Weltbank
+// führt ihn nur unter dem Berichtsjahr 2022 (zwei Länder 2021). Abgerufen
+// am 15.11.2026. 181 Länder kommen von dort.
+//
+// Drei Länder fehlen in der Weltbank-Reihe und sind aus nationalen bzw.
+// klimatologischen Quellen ergänzt, jeweils ebenfalls ein Landesmittel:
+//   RS Serbien      896  Wetterdienst RHMZ (hidmet.gov.rs), Normal 1961–1990
+//   TW Taiwan      2502  Water Resources Agency, Mittel 1949–2009
+//   ME Montenegro  1305  Weltbank Climate Knowledge Portal (CRU, 1901–2024),
+//                        zitiert über tradingeconomics.com
+//
+// BEWUSST OHNE WERT (werden in dieser Kategorie nicht gezogen): Kosovo,
+// Andorra, Liechtenstein, Monaco, San Marino, Vatikanstadt, Tonga,
+// Mikronesien, Palau, Marshallinseln, Nauru, Kiribati und Tuvalu. Für Tuvalu
+// (≈3400 mm, Funafuti) und Kiribati (≈2100 mm, Tarawa) gäbe es Zahlen — das
+// sind aber Werte EINER Wetterstation, kein Landesmittel. Neben den
+// Flächenmitteln aller anderen Länder wären sie methodisch nicht
+// vergleichbar (bei Kiribati liegen zwischen Nord- und Südatollen über
+// 1000 mm). Aufgenommen wird nur, was ein echtes Landesmittel ist.
+//
+// Spanne: Ägypten 18,1 bis Kolumbien 3240, Median rund 1030. Ägypten ist der
+// einzige nicht ganzzahlige Wert der Quelle und bleibt so stehen.
+const Map<String, double> jahresniederschlag = {
+  'AE':78, 'AF':327, 'AG':1030, 'AL':1485, 'AM':562, 'AO':1010, 'AR':591,
+  'AT':1110, 'AU':534, 'AZ':447, 'BA':1028, 'BB':1422, 'BD':2666, 'BE':847,
+  'BF':748, 'BG':608, 'BH':83, 'BI':1274, 'BJ':1039, 'BN':2722, 'BO':1146,
+  'BR':1761, 'BS':1292, 'BT':2200, 'BW':416, 'BY':618, 'BZ':1705, 'CA':537,
+  'CD':1543, 'CF':1343, 'CG':1646, 'CH':1537, 'CI':1348, 'CL':1522, 'CM':1604,
+  'CN':645, 'CO':3240, 'CR':2926, 'CU':1335, 'CV':228, 'CY':498, 'CZ':677,
+  'DE':700, 'DJ':220, 'DK':703, 'DM':2083, 'DO':1410, 'DZ':89, 'EC':2274,
+  'EE':626, 'EG':18.1, 'ER':384, 'ES':636, 'ET':848, 'FI':536, 'FJ':2592,
+  'FR':867, 'GA':1831, 'GB':1220, 'GD':2350, 'GE':1026, 'GH':1187, 'GM':836,
+  'GN':1651, 'GQ':2156, 'GR':652, 'GT':1996, 'GW':1577, 'GY':2387, 'HN':1976,
+  'HR':1113, 'HT':1440, 'HU':589, 'ID':2702, 'IE':1118, 'IL':435, 'IN':1083,
+  'IQ':216, 'IR':228, 'IS':1940, 'IT':832, 'JM':2051, 'JO':111, 'JP':1668,
+  'KE':630, 'KG':533, 'KH':1904, 'KM':900, 'KN':1427, 'KP':1054, 'KR':1274,
+  'KW':121, 'KZ':250, 'LA':1834, 'LB':661, 'LC':2301, 'LK':1712, 'LR':2391,
+  'LS':788, 'LT':656, 'LU':934, 'LV':667, 'LY':56, 'MA':346, 'MD':450,
+  'ME':1305, 'MG':1513, 'MK':619, 'ML':282, 'MM':2091, 'MN':241, 'MR':92,
+  'MT':560, 'MU':2041, 'MV':1972, 'MW':1181, 'MX':758, 'MY':2875, 'MZ':1032,
+  'NA':285, 'NE':151, 'NG':1150, 'NI':2280, 'NL':778, 'NO':1414, 'NP':1500,
+  'NZ':1732, 'OM':125, 'PA':2928, 'PE':1738, 'PG':3142, 'PH':2348, 'PK':494,
+  'PL':600, 'PS':402, 'PT':854, 'PY':1130, 'QA':74, 'RO':637, 'RS':896,
+  'RU':460, 'RW':1212, 'SA':59, 'SB':3028, 'SC':2330, 'SD':250, 'SE':624,
+  'SG':2497, 'SI':1162, 'SK':824, 'SL':2526, 'SN':686, 'SO':282, 'SR':2331,
+  'SS':900, 'ST':3200, 'SV':1784, 'SY':252, 'SZ':788, 'TD':322, 'TG':1168,
+  'TH':1622, 'TJ':691, 'TL':1500, 'TM':161, 'TN':207, 'TR':593, 'TT':2200,
+  'TW':2502, 'TZ':1071, 'UA':565, 'UG':1180, 'US':715, 'UY':1300, 'UZ':206,
+  'VC':1583, 'VE':2044, 'VN':1821, 'VU':2000, 'WS':2880, 'YE':167, 'ZA':495,
+  'ZM':1020, 'ZW':657,
+};
+
 // ── Inflationsrate (%, Verbraucherpreise Jahresdurchschnitt 2023, IWF) ────────
 //
 // DERZEIT VON KEINEM SPIELMODUS GENUTZT. Die Kategorie "Inflationsrate" ist
@@ -585,6 +641,15 @@ const Map<String, double> inflationsrate = {
 };
 
 // ── Staatsschulden (% des BIP, Bruttoschuld Staat, IWF WEO 2023) ─────────────
+//
+// DERZEIT VON KEINEM SPIELMODUS GENUTZT. Die Kategorie "Staatsschulden" ist
+// aus country_rankings.dart entfernt, damit aus Higher/Lower, dem großen
+// Schätzen, dem Ranking und dem Lernpfad-Länder-Ranking.
+//
+// Der Datensatz bleibt aus demselben Grund stehen wie [inflationsrate]: Er
+// ist recherchiert und die Quelle dokumentiert. Zurückholen hieße wieder ein
+// Eintrag in rankingCategories, eine Skala in SkalaService und die
+// Fakt-Texte im Schätzen (alles `id: 'debt'`, siehe Git-Verlauf).
 const Map<String, double> staatsschulden = {
   // Europa
   'JP':261.3, 'GR':161.9, 'IT':137.3, 'PT': 99.1, 'BE':105.1, 'FR':109.9,
